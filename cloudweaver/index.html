@@ -14,8 +14,9 @@
   --accent: #205ea6; --accent-soft: rgba(32, 94, 166, 0.08);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  --w: 960px; color-scheme: light;
+  --sky: #8fcdf2; --w: 960px; color-scheme: light;
 }
+@font-face { font-family: "CloudweaverSoft"; src: url("fonts/CloudweaverSoft.otf") format("opentype"); font-display: block; }
 * { box-sizing: border-box; border-radius: 0; }
 html { background: var(--bg); }
 body { margin: 0; color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
@@ -36,7 +37,7 @@ p { margin: 0 0 14px; }
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
 .title { position: absolute; left: 0; bottom: 0; padding: 22px 26px; }
-.title h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); line-height: .95; letter-spacing: -0.035em; color: var(--ink); }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); }
 .title .sub { margin-top: 10px; font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 34em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
