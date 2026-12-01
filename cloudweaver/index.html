@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver: Generative 3D Cloud Reconstruction from a Single Satellite Image</title>
+<meta name="description" content="CloudWeaver samples plausible 3D cloud fields from a single top-view satellite image.">
+<meta property="og:title" content="CloudWeaver: Generative 3D Cloud Reconstruction from a Single Satellite Image">
+<meta property="og:image" content="img/teaser.webp">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><text x='0' y='32' font-size='32'>🪡</text></svg>">
+<style>
+:root {
+  --bg: #fcfcfa; --panel: #f3f2ee; --line: #e4e3de; --ink: #111; --text: #3a3936; --dim: #74726c;
+  --accent: #205ea6; --accent-soft: rgba(32, 94, 166, 0.08);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --w: 960px;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: var(--w); margin: 0 auto; padding: 0 24px; }
+section { padding: 56px 0 8px; }
+h2 { margin: 0 0 18px; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; color: var(--ink); }
+p { margin: 0 0 14px; }
+.todo { border: 1px dashed #c9c7bf; border-radius: 6px; color: var(--dim); font-size: 13px; padding: 4px 10px; display: inline-block; margin-bottom: 10px; }
+
+/* ---------- hero: media, then name bottom-left and authors / links along the bottom */
+.hero { max-width: 1200px; margin: 0 auto; padding: 24px 24px 0; }
+.media { position: relative; border-radius: 8px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.media img, .media video { width: 100%; }
+.media img { padding: 28px 24px; }
+.titlebar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; padding: 24px 0 0; }
+.title h1 { margin: 0; font-size: clamp(34px, 5vw, 54px); line-height: 1; letter-spacing: -0.025em; color: var(--ink); }
+.title .sub { margin-top: 8px; font-size: clamp(16px, 1.8vw, 20px); color: var(--text); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 600; }
+.links a:hover { text-decoration: none; opacity: 0.85; }
+.links a.soon { background: var(--panel); color: var(--dim); border: 1px solid var(--line); pointer-events: none; }
+.links svg { width: 16px; height: 16px; }
+.authors { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 16.5px; }
+.authors .names { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--ink); font-weight: 500; }
+.authors sup { color: var(--dim); font-weight: 400; }
+.authors .aff { margin-top: 6px; font-size: 14px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 2px 18px; }
+
+/* ---------- body */
+.lead { font-size: 21px; line-height: 1.5; color: var(--ink); }
+.lead b { font-weight: 650; }
+figure { margin: 18px 0 0; }
+figure .frame { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+figure.narrow .frame img { max-width: 400px; margin: 0 auto; }
+figcaption { margin-top: 10px; font-size: 14.5px; color: var(--dim); }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 8px 0 22px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.stat .k { font-size: 12.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+.stat .v { font-size: 30px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; line-height: 1.2; margin-top: 4px; }
+.stat .v.good { color: var(--accent); }
+.stat .d { font-size: 14px; color: var(--dim); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-weight: 600; color: var(--ink); }
+thead tr:first-child th { border-bottom: 0; padding-bottom: 0; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: 0.04em; }
+tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft); }
+.note { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
+
+.viewer { position: relative; height: min(78vh, 720px); min-height: 480px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vlinks { display: flex; justify-content: flex-end; margin-top: 8px; font-size: 14px; }
+
+pre.bib { position: relative; margin: 0; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; overflow-x: auto; color: var(--ink); }
+#copy { position: absolute; top: 10px; right: 10px; font: 600 12.5px var(--font); color: var(--dim); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+#copy:hover { color: var(--accent); }
+.ack { font-size: 15px; color: var(--dim); }
+footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--dim); }
+@media (max-width: 700px) {
+  body { font-size: 16px; }
+  .lead { font-size: 18.5px; }
+  .stats { grid-template-columns: 1fr; }
+  .media img { padding: 14px 10px; }
+  figure .frame { padding: 10px; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <!-- TODO teaser video: replace the image with
+       <video src="img/teaser.mp4" autoplay muted loop playsinline poster="img/teaser.webp"></video>
+       and overlay the name bottom-left once the video is ready -->
+  <div class="media">
+    <img src="img/teaser.webp" alt="From a single top-view satellite image, CloudWeaver generates vertical curtains one after the other, then fills the gaps into a dense 3D cloud field." width="2117" height="446">
+  </div>
+  <div class="titlebar">
+    <div class="title">
+      <h1>CloudWeaver</h1>
+      <div class="sub">Generative 3D Cloud Reconstruction from a Single Satellite Image</div>
+    </div>
+    <nav class="links" aria-label="Links">
+      <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>arXiv</a>
+      <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
+      <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
+      <a href="#viewer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
+    </nav>
+  </div>
+  <div class="authors">
+    <div class="names">
+      <span><a href="https://paulbornep.github.io/">Paul Borne-Pons</a><sup>1</sup></span>
+      <span>Kara D. Lamb<sup>2</sup></span>
+      <span>Mikolaj Czerkawski<sup>3</sup></span>
+      <span>Odran Sourdeval<sup>4</sup></span>
+      <span>Loïc Landrieu<sup>1</sup></span>
+    </div>
+    <div class="aff">
+      <span><sup>1</sup> LIGM, CNRS, Univ Gustave Eiffel, ENPC, IP Paris</span>
+      <span><sup>2</sup> Columbia University</span>
+      <span><sup>3</sup> Asterisk Labs</span>
+      <span><sup>4</sup> LOA, CNRS, Univ. Lille</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="idea">
+  <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
+</section>
+
+<section id="method">
+  <h2>Method</h2>
+  <!-- TODO animation: input image -> [regression baseline] -> blurry 3D -> read back along the observed line:
+       observed vs predicted curtain. Then the baseline is swapped for CloudWeaver (bigger box, seed generator
+       under the input image): image + noise -> sharp 3D -> sharp along the line; then resample the noise to
+       show the volume change. -->
+  <p>Radar and LiDAR only observe clouds along a one-pixel-wide vertical curtain under the satellite track. CloudWeaver learns a conditional flow-matching model of these curtains given the top-view image, for any line through it. At inference it weaves a full volume from many intersecting curtains, each consistent with the ones already drawn, and fills the remaining gaps.</p>
+  <figure class="narrow">
+    <div class="frame"><img src="img/training.webp" alt="A conditioning network encodes the top view into features, read along a queried track; a flow-matching network turns noise into a vertical curtain conditioned on them." width="1025" height="1075" loading="lazy"></div>
+    <figcaption><b>Training.</b> The top view is encoded once into a feature map, read along the queried track; a flow-matching network turns noise into a curtain conditioned on these features.</figcaption>
+  </figure>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>Against deterministic baselines, CloudWeaver keeps the same pointwise accuracy while its clouds are far more realistic.</p>
+  <div class="stats">
+    <div class="stat"><div class="k">RMSE</div><div class="v">on par</div><div class="d">47.0 vs 45.6 mg/m³ (best baseline)</div></div>
+    <div class="stat"><div class="k">CRPS</div><div class="v">on par</div><div class="d">2.5 vs 2.5 mg/m³</div></div>
+    <div class="stat"><div class="k">KID</div><div class="v good">5–8× lower</div><div class="d">3.8 vs 26.1 (×10⁻³)</div></div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th></th><th colspan="3">Ice water content, FDL</th><th colspan="3">Ice water content, ICN</th></tr>
+        <tr><th>Method</th><th>RMSE ↓</th><th>CRPS ↓</th><th>KID×10³ ↓</th><th>RMSE ↓</th><th>CRPS ↓</th><th>KID×10³ ↓</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>FDL</td><td>49.5</td><td>3.4</td><td>46.5</td><td>55.5</td><td>4.8</td><td>20.6</td></tr>
+        <tr><td>ICN</td><td>47.9</td><td>3.4</td><td>29.4</td><td>53.9</td><td>4.7</td><td>17.1</td></tr>
+        <tr><td>CCIC</td><td>45.6</td><td>2.5</td><td>26.1</td><td>53.4</td><td>3.7</td><td>9.7</td></tr>
+        <tr class="ours"><td>CloudWeaver</td><td>47.0</td><td>2.5</td><td>3.8</td><td>50.0</td><td>3.2</td><td>2.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
+</section>
+
+<section id="viewer">
+  <h2>Explore in 3D</h2>
+  <p>Generated ice clouds for 30 deep-convection scenes, and through time for a mesoscale convective system and Hurricane Lorenzo, one volume per satellite image.</p>
+  <div class="viewer"><iframe src="viewer.html" title="CloudWeaver 3D viewer" loading="lazy" allow="fullscreen"></iframe></div>
+  <div class="vlinks"><a href="viewer.html" target="_blank" rel="noopener">Open full screen ↗</a></div>
+</section>
+
+<section id="bibtex">
+  <h2>BibTeX</h2>
+<pre class="bib"><button id="copy" type="button">Copy</button><code id="bibcode">@article{bornepons2026cloudweaver,
+  title   = {CloudWeaver: Generative 3D Cloud Reconstruction from a Single Satellite Image},
+  author  = {Borne-Pons, Paul and Lamb, Kara D. and Czerkawski, Mikolaj and Sourdeval, Odran and Landrieu, Lo{\"i}c},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026}
+}</code></pre>
+</section>
+
+<section id="ack">
+  <h2>Acknowledgements</h2>
+  <p class="ack">We thank Kai Jeggle and Ulrike Lohmann's Atmospheric Physics group at ETH Zurich for providing the IceCloudNet dataset.
+  We thank the FDL team, especially Anna Jungbluth and Benoit Tremblay for the FDL model weights, and Emiliano Díaz Salas-Porras and César Aybar for their insight on the code and dataset.
+  This work was supported by Hi!&nbsp;PARIS (ANR-23-IACL-0005).
+  Paul Borne-Pons and Odran Sourdeval acknowledge support from the Centre national d'études spatiales (CNES) through the EarthCARE and CIRSys3D projects.
+  Odran Sourdeval received support from the Agence Nationale de la Recherche (ANR) through the GLACIATE project (grant ANR-23-CE01-0022).
+  This work was granted access to the HPC resources of IDRIS and CINES under the allocations AD011015196R2, AD011017497, AD011015196R1, AD011015196, A0200116178 and A0180116178 made by GENCI.
+  We thank Asterisk Labs for the additional compute.</p>
+</section>
+
+</main>
+<footer><div class="wrap"><a href="../">Paul Borne-Pons</a></div></footer>
+
+<script>
+document.getElementById("copy").addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText(document.getElementById("bibcode").textContent); e.target.textContent = "Copied"; }
+  catch (_) { e.target.textContent = "Select and copy"; }
+  setTimeout(() => (e.target.textContent = "Copy"), 1600);
+});
+</script>
+</body>
+</html>
