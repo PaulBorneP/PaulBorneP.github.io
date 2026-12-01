@@ -37,7 +37,7 @@ p { margin: 0 0 14px; }
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
 .title { position: absolute; left: 0; bottom: 0; padding: 22px 26px; }
-.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); filter: url(#cw); padding: 0.08em 0; }
 .title .sub { margin-top: 10px; font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 34em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
@@ -96,6 +96,20 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </head>
 <body>
 
+<!-- moving title: a seamless noise tile slides through the word (wind), faster while scrolling; the lump size breathes slowly -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="cw" x="-5%" y="-25%" width="110%" height="150%">
+    <feTurbulence id="turb" type="fractalNoise" baseFrequency="0.028" numOctaves="1" seed="23" stitchTiles="stitch" x="0" y="0" width="400" height="400" result="n0"/>
+    <feTile in="n0" result="n1"/>
+    <feOffset id="off" in="n1" dx="0" dy="0" x="400" y="0" width="400" height="400" result="n2"/>
+    <feTile in="n2" result="n"/>
+    <feDisplacementMap id="disp" in="SourceAlpha" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="2.6" result="b"/>
+    <feComponentTransfer in="b" result="m"><feFuncA type="linear" slope="14" intercept="-6.5"/></feComponentTransfer>
+    <feFlood flood-color="#8fcdf2"/>
+    <feComposite in2="m" operator="in"/>
+  </filter>
+</svg>
 <header class="hero">
   <div class="media">
     <!-- TODO 3D cloud animation, e.g. <video src="img/hero.mp4" autoplay muted loop playsinline></video> -->
@@ -214,6 +228,31 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   catch (_) { e.target.textContent = "Select and copy"; }
   setTimeout(() => (e.target.textContent = "Copy"), 1600);
 });
+</script>
+<script>
+// moving title (tuned 2026-12-01): drift speed 16, scroll push 0.28, boiling 0.65, strength 20 (set in the filter)
+(function () {
+  const SPEED = 16, PUSH = 0.28, BOIL = 0.65;
+  const off = document.getElementById("off"), turb = document.getElementById("turb"), title = document.querySelector(".title h1");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let x = 0, y = 0, last = performance.now(), lastScroll = scrollY, vel = 0, visible = true, raf = 0;
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const ds = scrollY - lastScroll; lastScroll = scrollY;
+    vel = vel * 0.9 + ds * PUSH;
+    x += SPEED * dt + vel * 0.6;
+    y += 0.35 * SPEED * dt * Math.sin(now / 7000);
+    off.setAttribute("dx", (((x % 400) + 400) % 400).toFixed(2));
+    off.setAttribute("dy", (((y % 400) + 400) % 400).toFixed(2));
+    turb.setAttribute("baseFrequency", (0.028 * (1 + 0.12 * BOIL * Math.sin(now / 2300))).toFixed(5));
+    if (visible) raf = requestAnimationFrame(frame);
+  }
+  new IntersectionObserver((es) => {
+    visible = es[0].isIntersecting;
+    if (visible && !raf) { last = performance.now(); lastScroll = scrollY; raf = requestAnimationFrame(frame); }
+  }).observe(title);
+})();
 </script>
 </body>
 </html>
