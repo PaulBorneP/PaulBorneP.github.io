@@ -88,6 +88,11 @@ dialog#notice::backdrop { background: var(--scrim); }
 #notice p { margin: 0 0 10px; }
 #notice .actions { display: flex; justify-content: flex-end; }
 #noticeOk { font-size: 13px; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--r); padding: 6px 14px; cursor: pointer; }
+body.embed #modeSeg { display: none; }
+body.embed #modes { left: auto; right: 64px; transform: none; align-items: flex-end; }
+body.scroll #serPlay { display: none; }
+body.scroll #serRange { pointer-events: none; }
+body.scroll #stage { touch-action: pan-y; }
 @media (max-width: 720px) {
   #v3dInfo { top: auto; bottom: 74px; left: 14px; max-width: calc(100% - 28px); padding: 6px 10px; }
   #about { display: none; }
@@ -102,7 +107,7 @@ dialog#notice::backdrop { background: var(--scrim); }
 <div id="stage"><canvas id="gl"></canvas></div>
 <div id="status3d" class="status"></div>
 <div id="modes">
-  <div class="seg glass" role="group" aria-label="Mode">
+  <div class="seg glass" id="modeSeg" role="group" aria-label="Mode">
     <button type="button" data-mode="scenes" aria-pressed="true">Single time step</button>
     <button type="button" data-mode="series" aria-pressed="false">Through time</button>
   </div>
@@ -173,6 +178,13 @@ dialog#notice::backdrop { background: var(--scrim); }
   const $ = (id) => document.getElementById(id);
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const DATA = "data/";
+  // embedded in the project page: ?embed=scenes (single time step only) or ?embed=series (through time only,
+  // its frame set by the page's scroll through postMessage {cw: "t", p: 0..1})
+  const EMBED = new URLSearchParams(location.search).get("embed");
+  const SCROLL = EMBED === "series";
+  if (EMBED) document.body.classList.add("embed");
+  if (SCROLL) document.body.classList.add("scroll");
+  if (SCROLL) $("hint").textContent = "Scroll to move through time · drag to rotate";
   const fmtDate = (s) => {
     const d = new Date(s.replace(" ", "T") + "Z");
     if (isNaN(d)) return s;
@@ -504,7 +516,7 @@ dialog#notice::backdrop { background: var(--scrim); }
       const id = `${SER.key}/${k}`;
       let p = serVols.get(id);
       if (!p) { const sc = SER.scene; p = loadBitmap(`${SER.key}/f${k}.png`).then((b) => atlasToVolume(b, sc)); serVols.set(id, p); p.catch(() => serVols.delete(id)); }
-      while (serVols.size > 24) serVols.delete(serVols.keys().next().value);
+      while (serVols.size > (SCROLL ? 80 : 24)) serVols.delete(serVols.keys().next().value);
       return p;
     };
     const serPaint = () => serRange.style.setProperty("--p", `${SER.scene.n > 1 ? serK / (SER.scene.n - 1) * 100 : 0}%`);
@@ -553,6 +565,11 @@ dialog#notice::backdrop { background: var(--scrim); }
       SER = s;
       $("v3dKind").textContent = s.scene.title; $("v3dKind").hidden = false;
       serRange.max = String(s.scene.n - 1);
+      if (SCROLL) {                                     // the page's scroll sets the frame; preload them all, one at a time
+        showSeries(Math.round(scrollP * (s.scene.n - 1)));
+        (async () => { for (let k = 0; k < s.scene.n && SER === s; k++) { await serVol(k).catch(() => {}); await new Promise((r) => setTimeout(r, 30)); } })();
+        return;
+      }
       const run = serRun;
       showSeries(0).then(() => { if (run === serRun && mode === "series") serStart(); });   // plays on arrival
     }
@@ -607,7 +624,7 @@ dialog#notice::backdrop { background: var(--scrim); }
     const release = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) endInteract(); };
     stage.addEventListener("pointerup", release); stage.addEventListener("pointercancel", release);
     stage.addEventListener("contextmenu", (e) => e.preventDefault());
-    stage.addEventListener("wheel", (e) => { e.preventDefault(); startInteract(); cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(e.deltaY * 0.0012))); redraw(); endInteract(); }, { passive: false });
+    stage.addEventListener("wheel", (e) => { if (SCROLL) return; e.preventDefault(); startInteract(); cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(e.deltaY * 0.0012))); redraw(); endInteract(); }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (notice.open || (e.target.closest && e.target.closest("input"))) return;
       if (mode === "series" && SER) {
@@ -638,7 +655,14 @@ dialog#notice::backdrop { background: var(--scrim); }
     new IntersectionObserver((es) => { if (!es[0].isIntersecting) serStop(); }).observe(stage);
     readControls();
     setView("teaser");
-    if (location.hash === "#time") setMode("series"); else showScene(DEFAULT_ROW);
+    let scrollP = 0;
+    window.addEventListener("message", (e) => {
+      const d = e.data;
+      if (!SCROLL || !d || d.cw !== "t") return;
+      scrollP = Math.max(0, Math.min(1, +d.p || 0));
+      if (mode === "series" && SER) { const k = Math.round(scrollP * (SER.scene.n - 1)); if (k !== serK) showSeries(k); }
+    });
+    if (SCROLL || location.hash === "#time") setMode("series"); else showScene(DEFAULT_ROW);
   })();
 })();
 </script>

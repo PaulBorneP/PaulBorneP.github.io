@@ -85,6 +85,48 @@ pre.bib { position: relative; margin: 0; padding: 18px 20px; background: #fff; b
 #copy:hover { background: var(--ink); color: #fff; }
 .ack { font-size: 15px; color: var(--dim); }
 footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--dim); }
+/* ---------- scroll-driven figures: a tall section, its figure sticky over one screen */
+section.scrolly { padding: 0; position: relative; }
+.sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
+.wide { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.shead h2 { margin: 0; }
+.kick { margin: 6px 0 12px; color: var(--text); font-size: 16px; }
+.picker { display: flex; gap: 6px; }
+.picker button { width: 38px; height: 38px; padding: 0; border: 1px solid var(--soft); background: #000; cursor: pointer; opacity: .6; }
+.picker button img { width: 100%; height: 100%; object-fit: cover; }
+.picker button[aria-checked="true"] { opacity: 1; border: 2px solid var(--ink); }
+.legends { display: flex; gap: 18px; margin-left: auto; }
+.legend { width: 150px; font-size: 11px; color: var(--dim); line-height: 1.3; }
+.legend .lbar { height: 8px; border: 1px solid var(--line); margin: 2px 0; }
+.legend .ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; }
+.sgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 24px;
+  --sq: clamp(140px, calc((100svh - 290px) / 2), 330px); }
+.tops { display: flex; flex-direction: column; gap: 8px; }
+.cap { font-size: 13px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap b { color: var(--ink); font-weight: 600; }
+.sq { position: relative; width: var(--sq); height: var(--sq); border: 1px solid var(--line); background: #000; }
+.sq canvas, .sq svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.curts { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.curt { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cv { flex: 1; min-height: 40px; display: grid; grid-template-columns: 30px minmax(0, 1fr); }
+.yax { position: relative; font: 10.5px var(--mono); color: var(--dim); }
+.yax span { position: absolute; right: 6px; transform: translateY(50%); line-height: 1; }
+.plot { position: relative; border: 1px solid var(--line); background: #30123b; }
+.plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.sfoot { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.bar { flex: 1; height: 4px; background: var(--soft); position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); }
+.bar span { position: absolute; top: 8px; transform: translateX(-50%); font: 11px var(--mono); color: var(--dim); }
+.readout { min-width: 150px; text-align: right; font: 600 15px var(--mono); color: var(--ink); }
+.tview { flex: 1; min-height: 0; position: relative; border: 1px solid var(--line); background: #fff; }
+.tview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 800px) {
+  .sgrid { grid-template-columns: 1fr; --sq: calc((100vw - 60px) / 2); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .tops { flex-direction: row; gap: 10px; }
+  .legends { display: none; }
+  .kick { font-size: 14.5px; }
+}
 @media (max-width: 700px) {
   body { font-size: 16px; }
   .hero { padding: 12px 12px 0; }
@@ -124,8 +166,8 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     </div>
     <nav class="links" aria-label="Links">
       <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>arXiv</a>
-      <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
-      <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
+      <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
+      <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
       <a href="#viewer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
     </nav>
   </div>
@@ -151,6 +193,29 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <div class="frame"><img src="img/training.webp" alt="A conditioning network encodes the top view into features, read along a queried track; a flow-matching network turns noise into a vertical curtain conditioned on them." width="1025" height="1075" loading="lazy"></div>
     <figcaption><b>Training.</b> The top view is encoded once into a feature map, read along the queried track; a flow-matching network turns noise into a curtain conditioned on these features.</figcaption>
   </figure>
+</section>
+
+<section id="seeds" class="scrolly" style="height: 420vh">
+  <div class="sticky"><div class="wide">
+    <div class="shead">
+      <h2>Same top view, different 3D clouds</h2>
+      <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
+      <div class="legends" id="legends"></div>
+    </div>
+    <p class="kick">Scroll to change the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
+    <div class="sgrid">
+      <div class="tops">
+        <div><div class="cap"><b>Observed</b> 6.2 µm image</div><div class="sq" data-top="obs"><canvas></canvas><svg></svg></div></div>
+        <div><div class="cap"><b>Rendered</b> from the generated 3D cloud</div><div class="sq" data-top="ren"><canvas></canvas><svg></svg></div></div>
+      </div>
+      <div class="curts">
+        <div class="curt"><div class="cap"><b>Observed curtain</b> (radar + lidar)</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="target"><canvas></canvas></div></div></div>
+        <div class="curt"><div class="cap"><b>Generated curtain</b> on the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="oracle"><canvas></canvas></div></div></div>
+        <div class="curt"><div class="cap"><b>Generated 3D cloud</b>, read along the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="back"><canvas></canvas></div></div></div>
+      </div>
+    </div>
+    <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
+  </div></div>
 </section>
 
 <section id="results">
@@ -180,9 +245,17 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 
 <section id="viewer">
   <h2>Explore in 3D</h2>
-  <p>Generated ice clouds for 30 deep-convection scenes, and through time for a mesoscale convective system and Hurricane Lorenzo, one volume per satellite image.</p>
-  <div class="viewer"><iframe src="viewer.html" title="CloudWeaver 3D viewer" loading="lazy" allow="fullscreen"></iframe></div>
+  <p>Generated ice clouds for 30 deep-convection scenes, one volume per satellite image.</p>
+  <div class="viewer"><iframe src="viewer.html?embed=scenes" title="CloudWeaver 3D viewer" loading="lazy" allow="fullscreen"></iframe></div>
   <div class="vlinks"><a href="viewer.html" target="_blank" rel="noopener">Open full screen ↗</a></div>
+</section>
+
+<section id="time" class="scrolly" style="height: 400vh">
+  <div class="sticky"><div class="wide">
+    <div class="shead"><h2>Through time</h2></div>
+    <p class="kick">One generated 3D cloud per satellite image, every 15 minutes. Scroll to move through time.</p>
+    <div class="tview"><iframe id="timeFrame" src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time" loading="lazy"></iframe></div>
+  </div></div>
 </section>
 
 <section id="bibtex">
@@ -360,6 +433,99 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   };
   const fam = getComputedStyle(h1).fontFamily.split(",")[0];
   (document.fonts ? document.fonts.load(`${getComputedStyle(h1).fontSize} ${fam}`).catch(() => {}) : Promise.resolve()).then(start);
+})();
+</script>
+<script>
+// scroll-driven figures: the seed interpolation (drawn here) and the 3D series (the viewer iframe, told the progress)
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const progress = (sec) => { const r = sec.getBoundingClientRect(), span = r.height - innerHeight; return span > 0 ? Math.max(0, Math.min(1, -r.top / span)) : 0; };
+
+  // ---------------- seed interpolation
+  const sec = $("seeds"), DATA = "data/seeds/", LEVEL_KM = 0.24;
+  let META = null, LUT = null, scene = null, data = null, f = -1, token = 0;
+  const curt = {}, top = {};
+  for (const k of ["target", "oracle", "back"]) { const p = sec.querySelector(`[data-curt="${k}"]`); curt[k] = { p, c: p.querySelector("canvas"), x: p.querySelector("canvas").getContext("2d") }; }
+  for (const k of ["obs", "ren"]) { const s = sec.querySelector(`[data-top="${k}"]`); top[k] = { c: s.querySelector("canvas"), x: s.querySelector("canvas").getContext("2d"), svg: s.querySelector("svg") }; }
+  const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+  async function gray(src) {                              // an 8-bit grey PNG -> its values
+    const i = await img(src), c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+    const px = x.getImageData(0, 0, c.width, c.height).data, v = new Uint8Array(c.width * c.height);
+    for (let k = 0; k < v.length; k++) v[k] = px[4 * k];
+    return { v, w: c.width, h: c.height };
+  }
+  const fmtDate = (s) => { const d = new Date(s.replace(" ", "T") + "Z"); if (isNaN(d)) return s;
+    return `${d.getUTCDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]} ${d.getUTCFullYear()}, ${s.slice(11, 16)} UTC`; };
+  function drawCurt(k, fr) {
+    const C = curt[k], st = data[k]; if (!st) return;
+    const L = scene.L, W = scene.W, nF = st.h / L; fr = Math.min(fr, nF - 1);
+    if (C.c.width !== W || C.c.height !== L) { C.c.width = W; C.c.height = L; C.img = C.x.createImageData(W, L); }
+    const n = L * W, off = fr * n, d = C.img.data;
+    for (let i = 0; i < n; i++) { const r = st.v[off + (Math.floor(i / W)) * st.w + (i % W)] * 3, o = 4 * i; d[o] = LUT[r]; d[o + 1] = LUT[r + 1]; d[o + 2] = LUT[r + 2]; d[o + 3] = 255; }
+    C.x.putImageData(C.img, 0, 0);
+  }
+  function drawTop(k, im) { if (!im) return; const T = top[k]; if (T.c.width !== im.width) { T.c.width = im.width; T.c.height = im.height; } T.x.drawImage(im, 0, 0); }
+  function track(s) {
+    const pts = s.xs.map((x, i) => `${x + 0.5},${s.ys[i] + 0.5}`).join(" ");
+    for (const T of Object.values(top)) { T.svg.setAttribute("viewBox", `0 0 ${s.size} ${s.size}`); T.svg.innerHTML = `<polyline fill="none" stroke="#f0453a" stroke-width="${(s.size / 180).toFixed(2)}" points="${pts}"/>`; }
+  }
+  function draw(fr) {
+    if (!data || fr === f) return;
+    f = fr;
+    drawCurt("oracle", f); drawCurt("back", f);
+    drawTop("ren", data.ren[f] || data.ren.slice(0, f + 1).reverse().find(Boolean));
+    const k = Math.floor(f / scene.per), t = f % scene.per, nxt = (k + 1) % scene.K;
+    $("seedRead").textContent = t ? `seed ${k + 1} → ${nxt + 1}` : `seed ${k + 1}`;
+    $("seedBar").firstElementChild.style.width = `${f / (scene.F - 1) * 100}%`;
+  }
+  async function select(s) {
+    const tok = ++token;
+    for (const b of $("seedPick").children) b.setAttribute("aria-checked", String(+b.dataset.row === s.row));
+    const R = DATA + s.row + "/";
+    const [target, oracle, back, obs] = await Promise.all([gray(R + "target.png"), gray(R + "oracle.png"), gray(R + "back.png"), img(R + "obs.webp")]);
+    if (tok !== token) return;
+    const ren = new Array(s.F).fill(null);
+    scene = s; data = { target, oracle, back, ren }; f = -1;
+    track(s); drawTop("obs", obs); drawCurt("target", 0);
+    const fr = () => Math.round(progress(sec) * (s.F - 1));
+    ren[0] = await img(R + "r0.webp").catch(() => null);
+    for (let i = 1; i < s.F; i++) img(R + `r${i}.webp`).then((im) => { ren[i] = im; if (data && data.ren === ren && f === i) drawTop("ren", im); }).catch(() => {});
+    const bar = $("seedBar");
+    bar.querySelectorAll("span").forEach((e) => e.remove());
+    for (let k = 0; k < s.K; k++) { const e = document.createElement("span"); e.style.left = `${k * s.per / (s.F - 1) * 100}%`; e.textContent = k + 1; bar.appendChild(e); }
+    draw(fr());
+  }
+  async function init() {
+    META = await (await fetch(DATA + "seeds.json")).json();
+    LUT = new Uint8Array(META.turbo.match(/../g).map((h) => parseInt(h, 16)));
+    const topKm = META.scenes[0].L * LEVEL_KM;
+    for (const y of sec.querySelectorAll(".yax")) y.innerHTML = [0, 5, 10, 15].map((k) => `<span style="bottom:${(k / topKm * 100).toFixed(1)}%">${k}</span>`).join("") + `<span style="top:0;transform:none">km</span>`;
+    const st = []; for (let i = 0; i <= 16; i++) { const k = Math.round(i / 16 * 255) * 3; st.push(`rgb(${LUT[k]},${LUT[k + 1]},${LUT[k + 2]}) ${(i / 16 * 100).toFixed(1)}%`); }
+    $("legends").innerHTML = `<div class="legend">Ice water content<div class="lbar" style="background:linear-gradient(90deg,${st.join(",")})"></div><div class="ends"><span>10⁻⁵</span><span>g m⁻³</span><span>10¹</span></div></div>`
+      + `<div class="legend">Brightness temperature<div class="lbar" style="background:linear-gradient(90deg,#fff,#000)"></div><div class="ends"><span>${META.bt[0]} K</span><span>${META.bt[1]} K</span></div></div>`;
+    for (const s of META.scenes) {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.row = s.row; b.setAttribute("role", "radio"); b.title = fmtDate(s.date);
+      b.innerHTML = `<img src="${DATA + s.row}/obs.webp" alt="">`;
+      b.addEventListener("click", () => select(s));
+      $("seedPick").appendChild(b);
+    }
+    select(META.scenes[0]);
+  }
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); init(); } }, { rootMargin: "100% 0px" }).observe(sec);
+
+  // ---------------- through time: the viewer iframe gets the scroll progress
+  const tsec = $("time"), tframe = $("timeFrame");
+  let tp = -1;
+  const post = () => { const p = progress(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
+  tframe.addEventListener("load", () => { tp = -1; post(); });
+
+  let ticking = false;
+  addEventListener("scroll", () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(progress(sec) * (scene.F - 1))); post(); });
+  }, { passive: true });
 })();
 </script>
 </body>
