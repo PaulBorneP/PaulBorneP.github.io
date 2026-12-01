@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver title: A vs B (temporary)</title>
+<meta name="robots" content="noindex">
+<style>
+body { margin: 0; font: 13px ui-monospace, monospace; background: #fff; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; height: 100vh; }
+.col { display: flex; flex-direction: column; border-right: 1px solid #000; min-width: 0; }
+.col:last-child { border-right: 0; }
+.lbl { padding: 8px 12px; border-bottom: 1px solid #000; white-space: nowrap; overflow-x: auto; }
+iframe { flex: 1; width: 100%; border: 0; }
+</style></head><body>
+<div class="grid" id="g"></div>
+<script>
+const SETS = {
+  A: {"speed":10,"push":0.04,"boil":1.1,"strength":13,"freq":0.028,"blur":2.6,"edge":0.55,"sway":51},
+  B: {"speed":16,"push":0.18,"boil":1.45,"strength":13,"freq":0.028,"blur":2.6,"edge":0.5,"sway":39},
+};
+for (const [k, v] of Object.entries(SETS)) {
+  const c = document.createElement("div"); c.className = "col";
+  const l = document.createElement("div"); l.className = "lbl"; l.innerHTML = `<b>${k}</b> ${JSON.stringify(v)}`;
+  const f = document.createElement("iframe"); f.src = "index.html?p=" + encodeURIComponent(JSON.stringify(v)); f.title = k;
+  c.append(l, f); document.getElementById("g").append(c);
+}
+</script>
+</body></html>

@@ -231,6 +231,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     edge: 0.5,            // threshold on the blurred text (lower = fatter letters)
     sway: 39,             // px, slow vertical sway of the noise
   };
+  try { const q = new URLSearchParams(location.search).get("p"); if (q) Object.assign(P, JSON.parse(q)); } catch (e) {}   // TEMPORARY (tuning)
   const PAD = 28;         // px of canvas around the text box
   const COLOR = [0x8f / 255, 0xcd / 255, 0xf2 / 255];
 
