@@ -37,7 +37,8 @@ p { margin: 0 0 14px; }
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
 .title { position: absolute; left: 0; bottom: 0; padding: 22px 26px; }
-.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); filter: url(#cw); padding: 0.08em 0; }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); position: relative; padding: 0.08em 0; }
+.title h1.gl { color: transparent; }
 .title .sub { margin-top: 10px; font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 34em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
@@ -96,20 +97,6 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </head>
 <body>
 
-<!-- moving title: a seamless noise tile slides through the word (wind), faster while scrolling; the lump size breathes slowly -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="cw" x="-5%" y="-25%" width="110%" height="150%">
-    <feTurbulence id="turb" type="fractalNoise" baseFrequency="0.028" numOctaves="1" seed="23" stitchTiles="stitch" x="0" y="0" width="400" height="400" result="n0"/>
-    <feTile in="n0" result="n1"/>
-    <feOffset id="off" in="n1" dx="0" dy="0" x="400" y="0" width="400" height="400" result="n2"/>
-    <feTile in="n2" result="n"/>
-    <feDisplacementMap id="disp" in="SourceAlpha" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feGaussianBlur in="d" stdDeviation="2.6" result="b"/>
-    <feComponentTransfer in="b" result="m"><feFuncA type="linear" slope="14" intercept="-6.5"/></feComponentTransfer>
-    <feFlood flood-color="#8fcdf2"/>
-    <feComposite in2="m" operator="in"/>
-  </filter>
-</svg>
 <header class="hero">
   <div class="media">
     <!-- TODO 3D cloud animation, e.g. <video src="img/hero.mp4" autoplay muted loop playsinline></video> -->
@@ -230,28 +217,144 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 });
 </script>
 <script>
-// moving title (tuned 2026-12-01): drift speed 16, scroll push 0.28, boiling 0.65, strength 20 (set in the filter)
+// moving title: the word is drawn once (blurred) into a texture; a WebGL shader displaces it with continuous 3D
+// simplex noise (x: wind drift, pushed by scrolling; z: boiling) and thresholds it back into soft lumps.
+// No tiled noise (no seams); the loop never pauses. Falls back to the static font without WebGL.
 (function () {
-  const SPEED = 16, PUSH = 0.28, BOIL = 0.65;
-  const off = document.getElementById("off"), turb = document.getElementById("turb"), title = document.querySelector(".title h1");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  let x = 0, y = 0, last = performance.now(), lastScroll = scrollY, vel = 0, visible = true, raf = 0;
+  const SPEED = 16;       // px/s, wind drift of the noise through the word
+  const PUSH = 0.18;      // scroll -> extra drift
+  const BOIL = 0.65;      // how fast the lumps change shape in place
+  const STRENGTH = 20;    // displacement, px (peak to peak, as the SVG filter's scale)
+  const FREQ = 0.028;     // noise frequency, 1/px
+  const BLUR = 2.6;       // px, softness before the threshold
+  const PAD = 28;         // px of canvas around the text box
+  const COLOR = [0x8f / 255, 0xcd / 255, 0xf2 / 255];
+
+  const h1 = document.querySelector(".title h1");
+  const cv = document.createElement("canvas");
+  cv.setAttribute("aria-hidden", "true");
+  cv.style.cssText = `position:absolute;left:${-PAD}px;top:${-PAD}px;pointer-events:none;`;
+  const gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
+  if (!gl) return;                                   // static font stays
+  const VS = `attribute vec2 a; varying vec2 v; void main(){ v = a * 0.5 + 0.5; gl_Position = vec4(a, 0.0, 1.0); }`;
+  const FS = `precision highp float;
+  varying vec2 v; uniform sampler2D T; uniform vec2 S; uniform vec3 O; uniform float F, K; uniform vec3 C;
+  vec3 m289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 m289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 perm(vec4 x){ return m289(((x * 34.0) + 1.0) * x); }
+  vec4 tis(vec4 r){ return 1.79284291400159 - 0.85373472095314 * r; }
+  float sn(vec3 v){
+    const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+    vec3 i = floor(v + dot(v, C.yyy)); vec3 x0 = v - i + dot(i, C.xxx);
+    vec3 g = step(x0.yzx, x0.xyz); vec3 l = 1.0 - g; vec3 i1 = min(g.xyz, l.zxy); vec3 i2 = max(g.xyz, l.zxy);
+    vec3 x1 = x0 - i1 + C.xxx; vec3 x2 = x0 - i2 + C.yyy; vec3 x3 = x0 - D.yyy;
+    i = m289(i);
+    vec4 p = perm(perm(perm(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+    float n_ = 0.142857142857; vec3 ns = n_ * D.wyz - D.xzx;
+    vec4 j = p - 49.0 * floor(p * ns.z * ns.z); vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7.0 * x_);
+    vec4 x = x_ * ns.x + ns.yyyy; vec4 y = y_ * ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
+    vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
+    vec4 s0 = floor(b0) * 2.0 + 1.0; vec4 s1 = floor(b1) * 2.0 + 1.0; vec4 sh = -step(h, vec4(0.0));
+    vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+    vec3 p0 = vec3(a0.xy, h.x); vec3 p1 = vec3(a0.zw, h.y); vec3 p2 = vec3(a1.xy, h.z); vec3 p3 = vec3(a1.zw, h.w);
+    vec4 nr = tis(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3))); p0 *= nr.x; p1 *= nr.y; p2 *= nr.z; p3 *= nr.w;
+    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m * m;
+    return 42.0 * dot(m * m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+  }
+  void main(){
+    vec2 p = vec2(v.x, 1.0 - v.y) * S;                  // css px, origin top-left
+    vec3 q = vec3((p - O.xy) * F, O.z);
+    vec2 d = K * vec2(sn(q), sn(q + vec3(31.4, 17.2, 5.3)));
+    float b = texture2D(T, (p + d) / S).a;
+    float a = clamp(14.0 * b - 6.5, 0.0, 1.0);
+    gl_FragColor = vec4(C * a, a);
+  }`;
+  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+  let prog;
+  try { prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); }
+  catch (e) { console.warn("moving title:", e); return; }
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const la = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
+  const U = {}; for (const n of ["T", "S", "O", "F", "K", "C"]) U[n] = gl.getUniformLocation(prog, n);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  gl.uniform1i(U.T, 0); gl.uniform1f(U.F, FREQ); gl.uniform1f(U.K, STRENGTH * 0.25); gl.uniform3fv(U.C, COLOR);   // K: simplex noise spans ~2x the SVG fractal noise
+
+  // the text, blurred (three box passes ~ a gaussian), as the alpha of a texture of the canvas' size
+  function boxBlur(a, w, h, r) {
+    const t = new Float32Array(a.length);
+    const pass = (src, dst, n, m, stride, step) => {
+      for (let j = 0; j < m; j++) {
+        const o = j * stride; let acc = 0;
+        for (let i = -r; i <= r; i++) acc += src[o + Math.min(n - 1, Math.max(0, i)) * step];
+        for (let i = 0; i < n; i++) {
+          dst[o + i * step] = acc / (2 * r + 1);
+          acc += src[o + Math.min(n - 1, i + r + 1) * step] - src[o + Math.max(0, i - r) * step];
+        }
+      }
+    };
+    for (let k = 0; k < 3; k++) { pass(a, t, w, h, w, 1); pass(t, a, h, w, 1, w); }
+  }
+  let W = 0, H = 0, ready = false;
+  function layout() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cs = getComputedStyle(h1);
+    const bw = h1.clientWidth, bh = h1.clientHeight;
+    W = bw + 2 * PAD; H = bh + 2 * PAD;
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    cv.width = pw; cv.height = ph; cv.style.width = W + "px"; cv.style.height = H + "px";
+    const c2 = document.createElement("canvas"); c2.width = pw; c2.height = ph;
+    const x = c2.getContext("2d", { willReadFrequently: true });
+    x.scale(dpr, dpr);
+    x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    x.fillStyle = "#000"; x.textBaseline = "alphabetic";
+    const m = x.measureText(h1.textContent), A = m.fontBoundingBoxAscent ?? parseFloat(cs.fontSize) * 0.8,
+          D = m.fontBoundingBoxDescent ?? parseFloat(cs.fontSize) * 0.2;
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize);
+    x.fillText(h1.textContent, PAD + parseFloat(cs.paddingLeft), PAD + parseFloat(cs.paddingTop) + (lh - (A + D)) / 2 + A);
+    const img = x.getImageData(0, 0, pw, ph), a = new Float32Array(pw * ph);
+    for (let i = 0; i < a.length; i++) a[i] = img.data[4 * i + 3] / 255;
+    const s = BLUR * dpr, r = Math.max(1, Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2));
+    boxBlur(a, pw, ph, r);
+    for (let i = 0; i < a.length; i++) img.data[4 * i + 3] = Math.round(a[i] * 255);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.viewport(0, 0, pw, ph); gl.uniform2f(U.S, W, H);
+    ready = true;
+  }
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ox = 0, oz = 0, vel = 0, last = performance.now(), lastScroll = scrollY;
   function frame(now) {
-    raf = 0;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     const ds = scrollY - lastScroll; lastScroll = scrollY;
     vel = vel * 0.9 + ds * PUSH;
-    x += SPEED * dt + vel * 0.6;
-    y += 0.35 * SPEED * dt * Math.sin(now / 7000);
-    off.setAttribute("dx", (((x % 400) + 400) % 400).toFixed(2));
-    off.setAttribute("dy", (((y % 400) + 400) % 400).toFixed(2));
-    turb.setAttribute("baseFrequency", (0.028 * (1 + 0.12 * BOIL * Math.sin(now / 2300))).toFixed(5));
-    if (visible) raf = requestAnimationFrame(frame);
+    if (!still) { ox += SPEED * dt + vel * 0.6; oz += 0.25 * BOIL * dt; }
+    if (!Number.isFinite(ox) || Math.abs(ox) > 1e5) ox = 0;    // keep float precision
+    if (oz > 1e4) oz = 0;
+    if (ready) {
+      const oy = 0.35 * SPEED * 7 * Math.sin(now / 7000);   // slow vertical sway
+      gl.uniform3f(U.O, ox, oy, oz);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    requestAnimationFrame(frame);
   }
-  new IntersectionObserver((es) => {
-    visible = es[0].isIntersecting;
-    if (visible && !raf) { last = performance.now(); lastScroll = scrollY; raf = requestAnimationFrame(frame); }
-  }).observe(title);
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; h1.classList.remove("gl"); });
+  cv.addEventListener("webglcontextrestored", () => location.reload());
+  const start = () => {
+    h1.appendChild(cv); h1.classList.add("gl");
+    layout();
+    new ResizeObserver(() => layout()).observe(h1);
+    requestAnimationFrame(frame);
+  };
+  const fam = getComputedStyle(h1).fontFamily.split(",")[0];
+  (document.fonts ? document.fonts.load(`${getComputedStyle(h1).fontSize} ${fam}`).catch(() => {}) : Promise.resolve()).then(start);
 })();
 </script>
 </body>
