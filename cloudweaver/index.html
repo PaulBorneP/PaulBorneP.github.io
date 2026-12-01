@@ -36,11 +36,11 @@ p { margin: 0 0 14px; }
   background: linear-gradient(to top right, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)),
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
-.title { position: absolute; left: 0; bottom: 0; max-width: 58%; padding: 22px 26px; pointer-events: none; }
-.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); position: relative; padding: 0.08em 0; }
+.title { position: absolute; left: 0; bottom: 0; width: max-content; max-width: 58%; padding: 22px 26px; pointer-events: none; }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: #fff; position: relative; padding: 0.08em 0; }
 .title h1 svg { display: block; overflow: visible; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.title .sub { margin-top: 10px; font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 34em; }
+.title .sub { display: inline-block; margin-top: 10px; padding: 3px 10px; background: #fff; border: 1px solid var(--line); font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 40em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
 .authors .names { display: flex; flex-wrap: wrap; gap: 2px 22px; color: var(--ink); font-weight: 500; }
@@ -284,15 +284,18 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 </script>
 <script>
 // moving title, all vector: the CloudweaverSoft outlines (fonts/CloudweaverSoft_title.json, evenly spaced points)
-// are pushed in x and y by smooth 3D simplex noise (x: wind drift, nudged by scrolling; z: boiling), then smoothed
-// into round lumps. Scrolling away, the edges eat into the letters (a vector mask strokes the outline) and it fades.
+// are pushed in x and y by smooth 3D simplex noise (x: wind drift; z: boiling), then smoothed into round lumps.
+// The mouse stirs it like water: each move leaves a wake (its displacement, Gaussian around the pointer, decaying)
+// that drags the outline along and stirs up the lumps. Scrolling, the edges eat into the letters (a vector mask
+// strokes the outline) and it fades, gone when the title reaches the top of the screen.
 (function () {
   const P = {
     speed: 16,          // wind drift of the noise through the word
-    push: 0.10,         // scroll -> extra drift
+    stir: 0.5,          // how much of the mouse's movement the outline follows
+    reach: 1.3,         // wake radius, em
+    settle: 0.9,        // s: how long the water takes to settle
     boil: 0.65,         // how fast the lumps change shape in place
     strength: 15,       // bump size
-    vanish: 0.30,       // fully gone after scrolling this fraction of the screen height
   };
   const K = 1 / 300, SM = 9, EMAX = 125, PAD = 260;   // lump size, smoothing (points), erosion and margin (font units)
   const h1 = document.querySelector(".title h1");
@@ -329,7 +332,8 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       margin: `${-PAD / 1000}em 0 ${-PAD / 1000}em ${(bx0 - PAD) / 1000}em` });
     mask.id = "cwTitleMask"; mk.setAttribute("fill", "#fff"); mk.setAttribute("stroke", "#000"); mk.setAttribute("stroke-linejoin", "round");
     mask.appendChild(mk); svg.appendChild(mask);
-    ink.setAttribute("fill", getComputedStyle(h1).color); ink.setAttribute("mask", "url(#cwTitleMask)"); svg.appendChild(ink);
+    ink.setAttribute("fill", "#fff");
+    ink.setAttribute("mask", "url(#cwTitleMask)"); svg.appendChild(ink);
     // normals pointing away from the ink: on the first (outer) contour they must point away from its centre
     const N = C.map((c) => c.map((p, i) => { const a = c[(i - 1 + c.length) % c.length], b = c[(i + 1) % c.length];
       const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; }));
@@ -340,17 +344,51 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const s3 = (u) => u * u * (3 - 2 * u);
-    let fx = 0, fz = 0, last = performance.now(), lastScroll = scrollY, vel = 0, lastP = -1;
+    let fx = 0, fz = 0, last = performance.now(), lastP = -1;
+    // ---- the wake: pointer moves in font units [x, y, dx, dy, t]. The pointer is over the viewer iframe most of
+    // the time, which forwards its moves (viewer.html, ?embed=hero); moves on the page itself count too.
+    const wake = [], SIG = P.reach * 1000, TAU = P.settle * 1000;
+    let prev = null;
+    function stirAt(cx, cy, t) {
+      const m = svg.getScreenCTM(); if (!m) return;
+      const q = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+      if (prev && t - prev.t < 200) {
+        const dx = q.x - prev.x, dy = q.y - prev.y;
+        if (dx * dx + dy * dy > 1) { wake.push([q.x, q.y, dx, dy, t]); if (wake.length > 90) wake.shift(); }
+      }
+      prev = { x: q.x, y: q.y, t };
+    }
+    addEventListener("pointermove", (e) => stirAt(e.clientX, e.clientY, performance.now()), { passive: true });
+    const hv = document.querySelector(".heroview");
+    addEventListener("message", (e) => {
+      const d = e.data;
+      if (!hv || e.source !== hv.contentWindow || !d || d.cw !== "ptr") return;
+      const r = hv.getBoundingClientRect();
+      if (d.leave) prev = null; else stirAt(r.left + d.x, r.top + d.y, performance.now());
+    });
     function draw(p) {
       const q = Math.max(0, (p - 0.2) / 0.8);
       const thin = (Math.exp(3 * q) - 1) / (Math.exp(3) - 1);        // edges hold, then eat in, faster and faster
       const fade = s3(Math.min(1, Math.max(0, (p - 0.45) / 0.55)));   // and it fades over the second half
       const A = P.strength * 2.8 * (1 + 0.3 * thin), E = EMAX * thin;
+      const now = performance.now();
+      while (wake.length && now - wake[0][4] > 4 * TAU) wake.shift();
+      const W = wake.map(([x, y, dx, dy, t]) => [x, y, dx, dy, Math.exp(-(now - t) / TAU)]);
       let d = "";
       for (const c of C) {
         const m = c.length, X = new Float32Array(m), Y = new Float32Array(m);
-        for (let i = 0; i < m; i++) { const u = c[i][0] * K - fx, v = c[i][1] * K;
-          X[i] = c[i][0] + A * noise(u, v, fz); Y[i] = c[i][1] + A * noise(u + 31.7, v - 17.3, fz); }
+        for (let i = 0; i < m; i++) {
+          const x = c[i][0], y = c[i][1];
+          let sx = 0, sy = 0, st = 0;                                // the wake here: drag and stirred-up lumps
+          for (const [wx, wy, dx, dy, a] of W) {
+            const g = a * Math.exp(-((x - wx) ** 2 + (y - wy) ** 2) / (2 * SIG * SIG));
+            sx += dx * g; sy += dy * g; st += Math.hypot(dx, dy) * g;
+          }
+          const n = Math.hypot(sx, sy), lim = n > 0 ? 160 / (160 + P.stir * n) : 1;   // soft cap on the drag
+          const a = A * (1 + Math.min(1.5, st / 120));               // a fast stir churns the edge more
+          const u = x * K - fx, v = y * K;
+          X[i] = x + a * noise(u, v, fz) + P.stir * sx * lim; Y[i] = y + a * noise(u + 31.7, v - 17.3, fz) + P.stir * sy * lim;
+        }
         for (let i = 0; i < m; i++) {
           let sx = 0, sy = 0;
           for (let k = -SM; k <= SM; k++) { const j = (i + k + m) % m; sx += X[j]; sy += Y[j]; }
@@ -361,12 +399,14 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       ink.setAttribute("d", d); mk.setAttribute("d", d); mk.setAttribute("stroke-width", (2 * E).toFixed(1));
       svg.style.opacity = (1 - fade).toFixed(3);
     }
-    const progress = () => Math.min(1, Math.max(0, scrollY / (innerHeight * P.vanish)));
+    // 0 -> 1 as the title rises from where it sits to the top of the screen
+    let top0 = 1;
+    const measure = () => { top0 = Math.max(1, h1.getBoundingClientRect().top + scrollY); };
+    measure(); addEventListener("resize", measure);
+    const progress = () => Math.min(1, Math.max(0, scrollY / top0));
     function frame(now) {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-      const ds = scrollY - lastScroll; lastScroll = scrollY;
-      vel = vel * 0.9 + ds * P.push;
-      fx += (P.speed * dt + vel * 0.6) * 0.012; fz += P.boil * dt * 0.35;
+      fx += P.speed * dt * 0.012; fz += P.boil * dt * 0.35;
       const p = progress();
       if (p < 1 || lastP < 1) draw(p);                                  // nothing to draw once it has vanished
       lastP = p;
