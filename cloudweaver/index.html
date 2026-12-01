@@ -285,13 +285,14 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 <script>
 // moving title, all vector: the CloudweaverSoft outlines (fonts/CloudweaverSoft_title.json, evenly spaced points)
 // are pushed in x and y by smooth 3D simplex noise (x: wind drift; z: boiling), then smoothed into round lumps.
-// The mouse stirs it like water: each move leaves a wake (its displacement, Gaussian around the pointer, decaying)
-// that drags the outline along and stirs up the lumps. Scrolling, the edges eat into the letters (a vector mask
+// The mouse stirs it like water: each move leaves a wake (Gaussian around the pointer, decaying) where the lumps
+// boil faster and grow a little, the faster the mouse the more; the shape itself is not dragged. Scrolling, the edges eat into the letters (a vector mask
 // strokes the outline) and it fades, gone when the title reaches the top of the screen.
 (function () {
   const P = {
     speed: 16,          // wind drift of the noise through the word
-    stir: 0.5,          // how much of the mouse's movement the outline follows
+    stirBoil: 5,        // extra boiling where the mouse moves fast (x the normal rate)
+    stirGrow: 0.35,     // and the lumps grow by up to this fraction
     reach: 1.3,         // wake radius, em
     settle: 0.9,        // s: how long the water takes to settle
     boil: 0.65,         // how fast the lumps change shape in place
@@ -344,7 +345,8 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const s3 = (u) => u * u * (3 - 2 * u);
-    let fx = 0, fz = 0, last = performance.now(), lastP = -1;
+    let fx = 0, fz = 0, last = performance.now(), lastP = -1, dtNow = 0;
+    const PH = C.map((c) => new Float32Array(c.length));             // per-point extra boiling phase, from the stirring
     // ---- the wake: pointer moves in font units [x, y, dx, dy, t]. The pointer is over the viewer iframe most of
     // the time, which forwards its moves (viewer.html, ?embed=hero); moves on the page itself count too.
     const wake = [], SIG = P.reach * 1000, TAU = P.settle * 1000;
@@ -377,17 +379,16 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       let d = "";
       for (const c of C) {
         const m = c.length, X = new Float32Array(m), Y = new Float32Array(m);
+        const ph = PH[C.indexOf(c)];
         for (let i = 0; i < m; i++) {
           const x = c[i][0], y = c[i][1];
-          let sx = 0, sy = 0, st = 0;                                // the wake here: drag and stirred-up lumps
-          for (const [wx, wy, dx, dy, a] of W) {
-            const g = a * Math.exp(-((x - wx) ** 2 + (y - wy) ** 2) / (2 * SIG * SIG));
-            sx += dx * g; sy += dy * g; st += Math.hypot(dx, dy) * g;
-          }
-          const n = Math.hypot(sx, sy), lim = n > 0 ? 160 / (160 + P.stir * n) : 1;   // soft cap on the drag
-          const a = A * (1 + Math.min(1.5, st / 120));               // a fast stir churns the edge more
+          let st = 0;                                                // how hard the water is stirred here
+          for (const [wx, wy, dx, dy, a] of W) st += Math.hypot(dx, dy) * a * Math.exp(-((x - wx) ** 2 + (y - wy) ** 2) / (2 * SIG * SIG));
+          const k = st / (st + 150);                                 // 0 .. 1
+          ph[i] += dtNow * P.boil * 0.35 * P.stirBoil * k;            // boils faster where stirred
+          const a = A * (1 + P.stirGrow * k), z = fz + ph[i];
           const u = x * K - fx, v = y * K;
-          X[i] = x + a * noise(u, v, fz) + P.stir * sx * lim; Y[i] = y + a * noise(u + 31.7, v - 17.3, fz) + P.stir * sy * lim;
+          X[i] = x + a * noise(u, v, z); Y[i] = y + a * noise(u + 31.7, v - 17.3, z);
         }
         for (let i = 0; i < m; i++) {
           let sx = 0, sy = 0;
@@ -406,7 +407,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     const progress = () => Math.min(1, Math.max(0, scrollY / top0));
     function frame(now) {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-      fx += P.speed * dt * 0.012; fz += P.boil * dt * 0.35;
+      fx += P.speed * dt * 0.012; fz += P.boil * dt * 0.35; dtNow = dt;
       const p = progress();
       if (p < 1 || lastP < 1) draw(p);                                  // nothing to draw once it has vanished
       lastP = p;

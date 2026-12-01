@@ -26,6 +26,7 @@ button { font: inherit; color: inherit; }
 #stage { position: absolute; inset: 0; touch-action: none; cursor: grab; background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 100%); }
 #stage:active { cursor: grabbing; }
 #gl { display: block; width: 100%; height: 100%; }
+#fade { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }   /* the previous scene, fading out */
 .glass { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* mode switch */
@@ -108,7 +109,7 @@ body.scroll #stage { touch-action: pan-y; }
 </style>
 </head>
 <body data-tab="3d">
-<div id="stage"><canvas id="gl"></canvas></div>
+<div id="stage"><canvas id="gl"></canvas><canvas id="fade" aria-hidden="true"></canvas></div>
 <div id="status3d" class="status"></div>
 <div id="modes">
   <div class="seg glass" id="modeSeg" role="group" aria-label="Mode">
@@ -515,14 +516,26 @@ body.scroll #stage { touch-action: pan-y; }
       for (const b of dock.children) b.classList.toggle("on", b.dataset.row === String(s.row));
       $("date").textContent = fmtDate(s.date.replace(" UTC", ""));
       $("v3dKind").textContent = s.title || ""; $("v3dKind").hidden = !s.title;
-      status.hidden = false; status.classList.remove("err"); status.textContent = "";
+      if (!(HERO && ready)) { status.hidden = false; status.classList.remove("err"); status.textContent = ""; }   // hero: the old scene stays up meanwhile
       let top, vol;
       try { [top, vol] = await Promise.all([loadBitmap(s.top), getVol(s.row)]); }
       catch (e) { if (tok === sceneToken) { status.classList.add("err"); status.textContent = `Could not load this scene (${e.message})`; } return; }
       if (tok !== sceneToken) return;
+      const fadeIn = HERO && ready && snapshot();
       const ext0 = EXT.join(); resize(s, 768); if (EXT.join() !== ext0) setView(HERO ? "fill" : "teaser"); upload(top, vol);
+      if (fadeIn) requestAnimationFrame(() => requestAnimationFrame(() => {
+        fade.style.transition = "opacity 1.6s ease-in-out"; fade.style.opacity = "0"; }));
       const i = SCENES.indexOf(s);
       for (const d of [1, -1]) getVol(SCENES[(i + d + SCENES.length) % SCENES.length].row).catch(() => {});
+    }
+    // the frame on screen, copied into #fade (drawn and read in the same task, so no preserveDrawingBuffer)
+    const fade = $("fade"), fctx = fade.getContext("2d");
+    function snapshot() {
+      pending = false; frame();
+      if (fade.width !== canvas.width || fade.height !== canvas.height) { fade.width = canvas.width; fade.height = canvas.height; }
+      fctx.clearRect(0, 0, fade.width, fade.height); fctx.drawImage(canvas, 0, 0);
+      fade.style.transition = "none"; fade.style.opacity = "1";
+      return true;
     }
     const step = (d) => { const i = SCENES.indexOf(scene); showScene(SCENES[(i + d + SCENES.length) % SCENES.length].row); };
 
@@ -673,9 +686,9 @@ body.scroll #stage { touch-action: pan-y; }
     // pause playback while the viewer is scrolled out of sight
     new IntersectionObserver((es) => { if (!es[0].isIntersecting) serStop(); }).observe(stage);
     // hero tour: the camera circles the scene's centre (a turn a minute) and moves on to the next scene every 15 s.
-    // Paused out of sight and in a hidden tab; a drag (or a scene picked by hand) pauses it for 10 s.
+    // Paused out of sight and in a hidden tab; it resumes 6 s after the last drag, setting change or scene picked by hand.
     if (HERO && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const ROT = 2 * Math.PI / 60, NEXT = 15000, IDLE = 10000;
+      const ROT = 2 * Math.PI / 60, NEXT = 15000, IDLE = 6000;
       let seen = true, idleUntil = 0, last = 0, clock = 0;
       new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(stage);
       const tour = (now) => {
@@ -690,6 +703,9 @@ body.scroll #stage { touch-action: pan-y; }
       requestAnimationFrame(tour);
       const pause = () => { idleUntil = performance.now() + IDLE; };
       stage.addEventListener("pointerdown", pause);
+      stage.addEventListener("pointermove", (e) => { if (e.buttons) pause(); });   // dragging; a mere hover does not stop it
+      stage.addEventListener("pointerup", pause);
+      $("panel").addEventListener("input", pause);
       dock.addEventListener("click", () => { pause(); clock = 0; });
     }
     // hero: forward the pointer to the page, which stirs its title with it (the title sits over this frame)
@@ -697,7 +713,7 @@ body.scroll #stage { touch-action: pan-y; }
       stage.addEventListener("pointermove", (e) => parent.postMessage({ cw: "ptr", x: e.clientX, y: e.clientY }, "*"), { passive: true });
       stage.addEventListener("pointerleave", () => parent.postMessage({ cw: "ptr", leave: true }, "*"));
     }
-    if (HERO) $("exag").value = "15";             // ~2500 km scenes: more vertical stretch, or the clouds look flat
+    if (HERO) $("exag").value = "8";              // large scenes: a bit more vertical stretch than the default 6
     readControls();
     setView(HERO ? "fill" : "teaser");
     let scrollP = 0;
