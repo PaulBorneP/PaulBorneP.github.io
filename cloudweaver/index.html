@@ -19,7 +19,7 @@
 @font-face { font-family: "CloudweaverSoft"; src: url("fonts/CloudweaverSoft.otf") format("opentype"); font-display: block; }
 * { box-sizing: border-box; border-radius: 0; }
 html { background: var(--bg); }
-body { margin: 0; color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+body { margin: 0; overflow-x: clip; color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; height: auto; display: block; }
@@ -31,14 +31,15 @@ p { margin: 0 0 14px; }
 /* ---------- first page: 3D cloud full screen, name bottom-left, authors and links along the bottom */
 .hero { height: 100vh; height: 100svh; min-height: 520px; display: flex; flex-direction: column; padding: 20px 24px 0; }
 .media { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); background: #fff; overflow: hidden; }
-.media video, .media canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.media video, .media canvas, .media iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
 .placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: 13px/1.4 var(--mono); text-align: center;
   background: linear-gradient(to top right, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)),
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
-.title { position: absolute; left: 0; bottom: 0; padding: 22px 26px; }
+.title { position: absolute; left: 0; bottom: 0; max-width: 58%; padding: 22px 26px; pointer-events: none; }
 .title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: var(--sky); position: relative; padding: 0.08em 0; }
-.title h1.gl { color: transparent; }
+.title h1 svg { display: block; overflow: visible; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .title .sub { margin-top: 10px; font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 34em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
@@ -86,9 +87,9 @@ pre.bib { position: relative; margin: 0; padding: 18px 20px; background: #fff; b
 .ack { font-size: 15px; color: var(--dim); }
 footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--dim); }
 /* ---------- scroll-driven figures: a tall section, its figure sticky over one screen */
-section.scrolly { padding: 0; position: relative; }
+section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
-.wide { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
 .kick { margin: 6px 0 12px; color: var(--text); font-size: 16px; }
@@ -100,8 +101,8 @@ section.scrolly { padding: 0; position: relative; }
 .legend { width: 150px; font-size: 11px; color: var(--dim); line-height: 1.3; }
 .legend .lbar { height: 8px; border: 1px solid var(--line); margin: 2px 0; }
 .legend .ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; }
-.sgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 24px;
-  --sq: clamp(140px, calc((100svh - 290px) / 2), 330px); }
+.sgrid { min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 28px; align-items: stretch;
+  --sq: clamp(140px, calc((100svh - 260px) / 2), 360px); margin: auto 0; }
 .tops { display: flex; flex-direction: column; gap: 8px; }
 .cap { font-size: 13px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap b { color: var(--ink); font-weight: 600; }
@@ -122,7 +123,7 @@ section.scrolly { padding: 0; position: relative; }
 .tview { flex: 1; min-height: 0; position: relative; border: 1px solid var(--line); background: #fff; }
 .tview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 @media (max-width: 800px) {
-  .sgrid { grid-template-columns: 1fr; --sq: calc((100vw - 60px) / 2); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  .sgrid { flex: 1; margin: 0; grid-template-columns: 1fr; --sq: calc((100vw - 60px) / 2); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
   .tops { flex-direction: row; gap: 10px; }
   .legends { display: none; }
   .kick { font-size: 14.5px; }
@@ -141,8 +142,8 @@ section.scrolly { padding: 0; position: relative; }
 
 <header class="hero">
   <div class="media">
-    <!-- TODO 3D cloud animation, e.g. <video src="img/hero.mp4" autoplay muted loop playsinline></video> -->
-    <div class="placeholder"><span>3D cloud animation · placeholder</span></div>
+    <!-- TODO 3D cloud animation; for now the 3D viewer -->
+    <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
       <h1>CloudWeaver</h1>
       <div class="sub">Generative 3D Cloud Reconstruction from a Single Satellite Image</div>
@@ -168,7 +169,7 @@ section.scrolly { padding: 0; position: relative; }
       <a class="soon" href="#" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>arXiv</a>
       <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
-      <a href="#viewer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
+      <a href="viewer.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
     </nav>
   </div>
 </header>
@@ -242,14 +243,6 @@ section.scrolly { padding: 0; position: relative; }
   </div>
   <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
 </section>
-
-<section id="viewer">
-  <h2>Explore in 3D</h2>
-  <p>Generated ice clouds for 30 deep-convection scenes, one volume per satellite image.</p>
-  <div class="viewer"><iframe src="viewer.html?embed=scenes" title="CloudWeaver 3D viewer" loading="lazy" allow="fullscreen"></iframe></div>
-  <div class="vlinks"><a href="viewer.html" target="_blank" rel="noopener">Open full screen ↗</a></div>
-</section>
-
 <section id="time" class="scrolly" style="height: 400vh">
   <div class="sticky"><div class="wide">
     <div class="shead"><h2>Through time</h2></div>
@@ -290,149 +283,98 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 });
 </script>
 <script>
-// moving title: the word is drawn once (blurred) into a texture; a WebGL shader displaces it with continuous 3D
-// simplex noise (x: wind drift, pushed by scrolling; z: boiling) and thresholds it back into soft lumps.
-// No tiled noise (no seams); the loop never pauses. Falls back to the static font without WebGL.
+// moving title, all vector: the CloudweaverSoft outlines (fonts/CloudweaverSoft_title.json, evenly spaced points)
+// are pushed in x and y by smooth 3D simplex noise (x: wind drift, nudged by scrolling; z: boiling), then smoothed
+// into round lumps. Scrolling away, the edges eat into the letters (a vector mask strokes the outline) and it fades.
 (function () {
   const P = {
-    speed: 13,            // px/s, wind drift of the noise through the word
-    push: 0.18,           // scroll -> extra drift
-    boil: 1.45,           // how fast the lumps change shape in place
-    strength: 13,         // displacement, px (peak to peak, as the SVG filter's scale)
-    freq: 0.028,          // noise frequency, 1/px (higher = smaller lumps)
-    blur: 2.6,            // px, softness before the threshold (rounder lumps)
-    edge: 0.5,            // threshold on the blurred text (lower = fatter letters)
-    sway: 39,             // px, slow vertical sway of the noise
+    speed: 16,          // wind drift of the noise through the word
+    push: 0.10,         // scroll -> extra drift
+    boil: 0.65,         // how fast the lumps change shape in place
+    strength: 15,       // bump size
+    vanish: 0.30,       // fully gone after scrolling this fraction of the screen height
   };
-  const PAD = 28;         // px of canvas around the text box
-  const COLOR = [0x8f / 255, 0xcd / 255, 0xf2 / 255];
-
+  const K = 1 / 300, SM = 9, EMAX = 125, PAD = 260;   // lump size, smoothing (points), erosion and margin (font units)
   const h1 = document.querySelector(".title h1");
-  const cv = document.createElement("canvas");
-  cv.setAttribute("aria-hidden", "true");
-  cv.style.cssText = `position:absolute;left:${-PAD}px;top:${-PAD}px;pointer-events:none;`;
-  const gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
-  if (!gl) return;                                   // static font stays
-  const VS = `attribute vec2 a; varying vec2 v; void main(){ v = a * 0.5 + 0.5; gl_Position = vec4(a, 0.0, 1.0); }`;
-  const FS = `precision highp float;
-  varying vec2 v; uniform sampler2D T; uniform vec2 S; uniform vec3 O; uniform float F, K, E; uniform vec3 C;
-  vec3 m289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 m289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
-  vec4 perm(vec4 x){ return m289(((x * 34.0) + 1.0) * x); }
-  vec4 tis(vec4 r){ return 1.79284291400159 - 0.85373472095314 * r; }
-  float sn(vec3 v){
-    const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
-    vec3 i = floor(v + dot(v, C.yyy)); vec3 x0 = v - i + dot(i, C.xxx);
-    vec3 g = step(x0.yzx, x0.xyz); vec3 l = 1.0 - g; vec3 i1 = min(g.xyz, l.zxy); vec3 i2 = max(g.xyz, l.zxy);
-    vec3 x1 = x0 - i1 + C.xxx; vec3 x2 = x0 - i2 + C.yyy; vec3 x3 = x0 - D.yyy;
-    i = m289(i);
-    vec4 p = perm(perm(perm(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
-    float n_ = 0.142857142857; vec3 ns = n_ * D.wyz - D.xzx;
-    vec4 j = p - 49.0 * floor(p * ns.z * ns.z); vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7.0 * x_);
-    vec4 x = x_ * ns.x + ns.yyyy; vec4 y = y_ * ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
-    vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
-    vec4 s0 = floor(b0) * 2.0 + 1.0; vec4 s1 = floor(b1) * 2.0 + 1.0; vec4 sh = -step(h, vec4(0.0));
-    vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-    vec3 p0 = vec3(a0.xy, h.x); vec3 p1 = vec3(a0.zw, h.y); vec3 p2 = vec3(a1.xy, h.z); vec3 p3 = vec3(a1.zw, h.w);
-    vec4 nr = tis(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3))); p0 *= nr.x; p1 *= nr.y; p2 *= nr.z; p3 *= nr.w;
-    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m * m;
-    return 42.0 * dot(m * m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
-  }
-  void main(){
-    vec2 p = vec2(v.x, 1.0 - v.y) * S;                  // css px, origin top-left
-    vec3 q = vec3((p - O.xy) * F, O.z);
-    vec2 d = K * vec2(sn(q), sn(q + vec3(31.4, 17.2, 5.3)));
-    float b = texture2D(T, (p + d) / S).a;
-    float a = clamp(14.0 * (b - E) + 0.5, 0.0, 1.0);
-    gl_FragColor = vec4(C * a, a);
-  }`;
-  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
-  let prog;
-  try { prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); }
-  catch (e) { console.warn("moving title:", e); return; }
-  gl.useProgram(prog);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const la = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ["T", "S", "O", "F", "K", "E", "C"]) U[n] = gl.getUniformLocation(prog, n);
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
-  gl.uniform1i(U.T, 0); gl.uniform3fv(U.C, COLOR);
+  const NS = "http://www.w3.org/2000/svg", el = (n) => document.createElementNS(NS, n);
 
-  // the text, blurred (three box passes ~ a gaussian), as the alpha of a texture of the canvas' size
-  function boxBlur(a, w, h, r) {
-    const t = new Float32Array(a.length);
-    const pass = (src, dst, n, m, stride, step) => {
-      for (let j = 0; j < m; j++) {
-        const o = j * stride; let acc = 0;
-        for (let i = -r; i <= r; i++) acc += src[o + Math.min(n - 1, Math.max(0, i)) * step];
-        for (let i = 0; i < n; i++) {
-          dst[o + i * step] = acc / (2 * r + 1);
-          acc += src[o + Math.min(n - 1, i + r + 1) * step] - src[o + Math.max(0, i - r) * step];
-        }
-      }
-    };
-    for (let k = 0; k < 3; k++) { pass(a, t, w, h, w, 1); pass(t, a, h, w, 1, w); }
-  }
-  let W = 0, H = 0, ready = false;
-  function layout() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cs = getComputedStyle(h1);
-    const bw = h1.clientWidth, bh = h1.clientHeight;
-    W = bw + 2 * PAD; H = bh + 2 * PAD;
-    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
-    cv.width = pw; cv.height = ph; cv.style.width = W + "px"; cv.style.height = H + "px";
-    const c2 = document.createElement("canvas"); c2.width = pw; c2.height = ph;
-    const x = c2.getContext("2d", { willReadFrequently: true });
-    x.scale(dpr, dpr);
-    x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    x.fillStyle = "#000"; x.textBaseline = "alphabetic";
-    const m = x.measureText(h1.textContent), A = m.fontBoundingBoxAscent ?? parseFloat(cs.fontSize) * 0.8,
-          D = m.fontBoundingBoxDescent ?? parseFloat(cs.fontSize) * 0.2;
-    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize);
-    x.fillText(h1.textContent, PAD + parseFloat(cs.paddingLeft), PAD + parseFloat(cs.paddingTop) + (lh - (A + D)) / 2 + A);
-    const img = x.getImageData(0, 0, pw, ph), a = new Float32Array(pw * ph);
-    for (let i = 0; i < a.length; i++) a[i] = img.data[4 * i + 3] / 255;
-    const s = P.blur * dpr, r = Math.max(1, Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2));
-    boxBlur(a, pw, ph, r);
-    for (let i = 0; i < a.length; i++) img.data[4 * i + 3] = Math.round(a[i] * 255);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.viewport(0, 0, pw, ph); gl.uniform2f(U.S, W, H);
-    ready = true;
-  }
-
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let ox = 0, oz = 0, vel = 0, last = performance.now(), lastScroll = scrollY;
-  function frame(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-    const ds = scrollY - lastScroll; lastScroll = scrollY;
-    vel = vel * 0.9 + ds * P.push;
-    if (!still) { ox += P.speed * dt + vel * 0.6; oz += 0.25 * P.boil * dt; }
-    if (!Number.isFinite(ox) || Math.abs(ox) > 1e5) ox = 0;    // keep float precision
-    if (oz > 1e4) oz = 0;
-    if (ready) {
-      const oy = P.sway * Math.sin(now / 7000);   // slow vertical sway
-      gl.uniform3f(U.O, ox, oy, oz);
-      gl.uniform1f(U.F, P.freq); gl.uniform1f(U.K, P.strength * 0.25); gl.uniform1f(U.E, P.edge);   // K: simplex spans ~2x the SVG noise
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // 3D simplex noise (Gustavson)
+  const PM = new Uint8Array(512); { const p = [...Array(256).keys()]; let r = 23;
+    for (let i = 255; i > 0; i--) { r = (r * 16807) % 2147483647; const j = r % (i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+    for (let i = 0; i < 512; i++) PM[i] = p[i & 255]; }
+  const GR = [[1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],[0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1]];
+  function noise(x, y, z) {
+    const G = 1 / 6, s = (x + y + z) / 3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s);
+    const t = (i + j + k) * G, x0 = x - i + t, y0 = y - j + t, z0 = z - k + t;
+    let a, b;
+    if (x0 >= y0) { if (y0 >= z0) { a = [1,0,0]; b = [1,1,0]; } else if (x0 >= z0) { a = [1,0,0]; b = [1,0,1]; } else { a = [0,0,1]; b = [1,0,1]; } }
+    else { if (y0 < z0) { a = [0,0,1]; b = [0,1,1]; } else if (x0 < z0) { a = [0,1,0]; b = [0,1,1]; } else { a = [0,1,0]; b = [1,1,0]; } }
+    const C = [[x0, y0, z0, 0, 0, 0], [x0 - a[0] + G, y0 - a[1] + G, z0 - a[2] + G, a[0], a[1], a[2]],
+               [x0 - b[0] + 2 * G, y0 - b[1] + 2 * G, z0 - b[2] + 2 * G, b[0], b[1], b[2]], [x0 - 0.5, y0 - 0.5, z0 - 0.5, 1, 1, 1]];
+    const ii = i & 255, jj = j & 255, kk = k & 255; let n = 0;
+    for (const [u, v, w, di, dj, dk] of C) {
+      let q = 0.6 - u * u - v * v - w * w; if (q < 0) continue;
+      const g = GR[PM[ii + di + PM[jj + dj + PM[kk + dk]]] % 12]; q *= q; n += q * q * (g[0] * u + g[1] * v + g[2] * w);
     }
-    requestAnimationFrame(frame);
+    return 32 * n;
   }
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; h1.classList.remove("gl"); });
-  cv.addEventListener("webglcontextrestored", () => location.reload());
-  const start = () => {
-    h1.appendChild(cv); h1.classList.add("gl");
-    layout();
-    new ResizeObserver(() => layout()).observe(h1);
-    requestAnimationFrame(frame);
-  };
-  const fam = getComputedStyle(h1).fontFamily.split(",")[0];
-  (document.fonts ? document.fonts.load(`${getComputedStyle(h1).fontSize} ${fam}`).catch(() => {}) : Promise.resolve()).then(start);
+
+  fetch("fonts/CloudweaverSoft_title.json").then((r) => r.json()).then((G) => {
+    const C = G.c, [bx0, by0, bx1, by1] = G.box;
+    const svg = el("svg"), mask = el("mask"), mk = el("path"), ink = el("path");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("viewBox", `${bx0 - PAD} ${by0 - PAD} ${bx1 - bx0 + 2 * PAD} ${by1 - by0 + 2 * PAD}`);
+    // 1000 font units = 1em; the margins keep the word where the text was
+    Object.assign(svg.style, { width: `${(bx1 - bx0 + 2 * PAD) / 1000}em`, height: `${(by1 - by0 + 2 * PAD) / 1000}em`,
+      margin: `${-PAD / 1000}em 0 ${-PAD / 1000}em ${(bx0 - PAD) / 1000}em` });
+    mask.id = "cwTitleMask"; mk.setAttribute("fill", "#fff"); mk.setAttribute("stroke", "#000"); mk.setAttribute("stroke-linejoin", "round");
+    mask.appendChild(mk); svg.appendChild(mask);
+    ink.setAttribute("fill", getComputedStyle(h1).color); ink.setAttribute("mask", "url(#cwTitleMask)"); svg.appendChild(ink);
+    // normals pointing away from the ink: on the first (outer) contour they must point away from its centre
+    const N = C.map((c) => c.map((p, i) => { const a = c[(i - 1 + c.length) % c.length], b = c[(i + 1) % c.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; }));
+    { const c = C[0], m = c.reduce((s, p) => [s[0] + p[0] / c.length, s[1] + p[1] / c.length], [0, 0]);
+      if (c.reduce((s, p, i) => s + (p[0] - m[0]) * N[0][i][0] + (p[1] - m[1]) * N[0][i][1], 0) < 0) N.forEach((n) => n.forEach((v) => { v[0] = -v[0]; v[1] = -v[1]; })); }
+    h1.textContent = ""; const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = "CloudWeaver";
+    h1.append(sr, svg);
+
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const s3 = (u) => u * u * (3 - 2 * u);
+    let fx = 0, fz = 0, last = performance.now(), lastScroll = scrollY, vel = 0, lastP = -1;
+    function draw(p) {
+      const q = Math.max(0, (p - 0.2) / 0.8);
+      const thin = (Math.exp(3 * q) - 1) / (Math.exp(3) - 1);        // edges hold, then eat in, faster and faster
+      const fade = s3(Math.min(1, Math.max(0, (p - 0.45) / 0.55)));   // and it fades over the second half
+      const A = P.strength * 2.8 * (1 + 0.3 * thin), E = EMAX * thin;
+      let d = "";
+      for (const c of C) {
+        const m = c.length, X = new Float32Array(m), Y = new Float32Array(m);
+        for (let i = 0; i < m; i++) { const u = c[i][0] * K - fx, v = c[i][1] * K;
+          X[i] = c[i][0] + A * noise(u, v, fz); Y[i] = c[i][1] + A * noise(u + 31.7, v - 17.3, fz); }
+        for (let i = 0; i < m; i++) {
+          let sx = 0, sy = 0;
+          for (let k = -SM; k <= SM; k++) { const j = (i + k + m) % m; sx += X[j]; sy += Y[j]; }
+          d += (i ? "L" : "M") + (sx / (2 * SM + 1)).toFixed(1) + " " + (sy / (2 * SM + 1)).toFixed(1);
+        }
+        d += "Z";
+      }
+      ink.setAttribute("d", d); mk.setAttribute("d", d); mk.setAttribute("stroke-width", (2 * E).toFixed(1));
+      svg.style.opacity = (1 - fade).toFixed(3);
+    }
+    const progress = () => Math.min(1, Math.max(0, scrollY / (innerHeight * P.vanish)));
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+      const ds = scrollY - lastScroll; lastScroll = scrollY;
+      vel = vel * 0.9 + ds * P.push;
+      fx += (P.speed * dt + vel * 0.6) * 0.012; fz += P.boil * dt * 0.35;
+      const p = progress();
+      if (p < 1 || lastP < 1) draw(p);                                  // nothing to draw once it has vanished
+      lastP = p;
+      requestAnimationFrame(frame);
+    }
+    if (still) { draw(progress()); addEventListener("scroll", () => draw(progress()), { passive: true }); }
+    else requestAnimationFrame(frame);
+  }).catch((e) => console.warn("moving title:", e));             // the static font stays
 })();
 </script>
 <script>

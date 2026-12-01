@@ -89,6 +89,9 @@ dialog#notice::backdrop { background: var(--scrim); }
 #notice .actions { display: flex; justify-content: flex-end; }
 #noticeOk { font-size: 13px; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--r); padding: 6px 14px; cursor: pointer; }
 body.embed #modeSeg { display: none; }
+/* ?embed=hero: behind the page title (bottom-left), so the scene strip sits bottom-right and the hint at the top */
+body.hero #bottom { left: auto; right: 14px; transform: none; max-width: min(40%, 760px); }
+body.hero #hint { bottom: auto; top: 22px; }
 body.embed #modes { left: auto; right: 64px; transform: none; align-items: flex-end; }
 body.scroll #serPlay { display: none; }
 body.scroll #serRange { pointer-events: none; }
@@ -183,6 +186,7 @@ body.scroll #stage { touch-action: pan-y; }
   const EMBED = new URLSearchParams(location.search).get("embed");
   const SCROLL = EMBED === "series";
   if (EMBED) document.body.classList.add("embed");
+  if (EMBED === "hero") document.body.classList.add("hero");
   if (SCROLL) document.body.classList.add("scroll");
   if (SCROLL) $("hint").textContent = "Scroll to move through time · drag to rotate";
   const fmtDate = (s) => {
