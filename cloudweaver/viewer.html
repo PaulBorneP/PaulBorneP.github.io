@@ -92,6 +92,7 @@ body.embed #modeSeg { display: none; }
 /* ?embed=hero: behind the page title (bottom-left), so the scene strip sits bottom-right and the hint at the top */
 body.hero #bottom { left: auto; right: 14px; transform: none; max-width: min(40%, 760px); }
 body.hero #hint { bottom: auto; top: 22px; }
+body.hero #stage { touch-action: pan-y; }   /* on phones a vertical swipe scrolls the page */
 body.embed #modes { left: auto; right: 64px; transform: none; align-items: flex-end; }
 body.scroll #serPlay { display: none; }
 body.scroll #serRange { pointer-events: none; }
@@ -185,10 +186,12 @@ body.scroll #stage { touch-action: pan-y; }
   // its frame set by the page's scroll through postMessage {cw: "t", p: 0..1})
   const EMBED = new URLSearchParams(location.search).get("embed");
   const SCROLL = EMBED === "series";
+  const HERO = EMBED === "hero";            // at the top of the page: the wheel scrolls the page, never zooms
   if (EMBED) document.body.classList.add("embed");
   if (EMBED === "hero") document.body.classList.add("hero");
   if (SCROLL) document.body.classList.add("scroll");
   if (SCROLL) $("hint").textContent = "Scroll to move through time · drag to rotate";
+  if (HERO) $("hint").textContent = "Drag to rotate · shift-drag to pan";
   const fmtDate = (s) => {
     const d = new Date(s.replace(" ", "T") + "Z");
     if (isNaN(d)) return s;
@@ -628,7 +631,7 @@ body.scroll #stage { touch-action: pan-y; }
     const release = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) endInteract(); };
     stage.addEventListener("pointerup", release); stage.addEventListener("pointercancel", release);
     stage.addEventListener("contextmenu", (e) => e.preventDefault());
-    stage.addEventListener("wheel", (e) => { if (SCROLL) return; e.preventDefault(); startInteract(); cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(e.deltaY * 0.0012))); redraw(); endInteract(); }, { passive: false });
+    stage.addEventListener("wheel", (e) => { if (SCROLL || HERO) return; e.preventDefault(); startInteract(); cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(e.deltaY * 0.0012))); redraw(); endInteract(); }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (notice.open || (e.target.closest && e.target.closest("input"))) return;
       if (mode === "series" && SER) {
