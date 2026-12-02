@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver · inpainting</title>
+<!-- The inpainting animation of the project page (index.html#inpaint), on a fixed 1600 x 900 stage. Real data of
+     one FDL test scene (row 7408) through run 5582318: the observed curtain, and a real inpainting run of the model
+     from the training animation's noise with the observed values given on 52 random columns (scene.json `known`).
+     Data: knitflow's exploration/flow_matching/chords/site_training_anim_data.py -> data/training/.
+     ?embed=scroll: the page's scroll sets the time (postMessage {cw: "t", p}); ?t=seconds holds a time. -->
+<script>
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation) else the system setting
+(() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
+    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
+  apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
+</script>
+<style>
+:root {
+  --bg: #fff; --ink: #111; --strong: #000; --dim: #6b6b6b; --tagbg: #ececec; --wire: #555; --acc: #205ea6; --soft: #d9d9d9;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme=dark] { --bg: #121212; --ink: #ededed; --strong: #fff; --dim: #9a9a9a; --tagbg: #2b2b2b; --wire: #9a9a9a; --acc: #7ab0ea; --soft: #3a3a3a; color-scheme: dark; }
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing: antialiased; user-select: none; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 50% 50%; }
+#cv { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; }
+.lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); opacity: 0; }
+.lbl.p { background: none; padding: 0; }
+.lbl .d { color: var(--dim); font-weight: 500; }
+#cap { position: absolute; left: 0; right: 0; top: 868px; transform: translateY(-50%); text-align: center; font-size: 24px; font-weight: 600; color: var(--ink); opacity: 0; }
+#cap b { font-weight: 700; color: var(--strong); }
+#pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--dim);
+  background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
+body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
+#pause svg { width: 12px; height: 12px; } #pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1600" height="900"></canvas>
+  <div class="lbl" id="lGT">training curtain <span class="d">· observed along CloudSat's track, 262 columns</span></div>
+  <div class="lbl" id="lDist">fraction of given columns <span class="d">p ∝ e<sup>−p/τ</sup>, τ = 0.2</span></div>
+  <div class="lbl" id="lP"></div>
+  <div class="lbl" id="lIn">noise + given columns <span class="d">+ a mask channel</span></div>
+  <div class="lbl" id="lNet">U-Net</div>
+  <div class="lbl" id="lOut">predicted clean curtain <span class="d">· given columns kept</span></div>
+  <div class="lbl p" id="lStep"></div>
+  <div class="lbl" id="lInf">at inference <span class="d">· earlier curtains cross the new one</span></div>
+  <div id="cap"></div>
+</div>
+<button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const DATA = "data/training/";
+const U = (p) => (window.CW_FILES || {})[p] || p;          // a standalone copy inlines its files
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (u) => u * u * (3 - 2 * u);
+const lerp = (a, b, u) => a + (b - a) * u;
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------------------------------------------------------------- the timeline (seconds)
+// 1 a training curtain · 2 half of the time some columns are given: their fraction p is drawn from a truncated
+// exponential (a few draws, then this one's) · 3 that many columns, picked at random · 4 they are copied into the
+// noise, a mask channel flags them · 5 the U-Net generates the rest in N steps, the given columns unchanged
+// · 6 at inference the given columns are where earlier curtains cross the new one
+const T = { gt: [0.2, 0.8], dist: [1.6, 2.2], draw: [2.6, 5.0], pick: [5.8, 8.6], copy: [9.4, 10.8], mask: [11.0, 11.5],
+  net: [12.1, 12.7], steps: 13.2, stepDur: 0.5 };
+T.stepsEnd = T.steps + 10 * T.stepDur; T.inf = [T.stepsEnd + 0.8, T.stepsEnd + 1.6]; T.end = T.inf[1] + 3.2;
+const CAPS = [
+  [0.2, T.dist[0], `A <b>training curtain</b>, as CloudSat observed it`],
+  [T.dist[0], T.pick[0], `For half of the training curtains, a <b>fraction p</b> of the columns is given (20 % on average)`],
+  [T.pick[0], T.copy[0], `Here p = 0.20: <b>52 of the 262 columns</b>, picked at random`],
+  [T.copy[0], T.net[0], `They are copied into the noise; a <b>mask channel</b> tells the U-Net which columns are given`],
+  [T.net[0], T.inf[0], `The U-Net <b>generates the rest</b> in N steps; the given columns never change`],
+  [T.inf[0], T.end + 1, `At inference, the given columns are <b>where earlier curtains cross</b> the new one`],
+];
+
+// ---------------------------------------------------------------- data
+const img = (src, n = 4) => new Promise((ok, no) => {              // retried: a failed load must not leave the frame blank
+  const i = new Image(); i.onload = () => ok(i);
+  i.onerror = () => n > 1 ? setTimeout(() => img(src.startsWith("data:") ? src : src.split("?")[0] + "?r=" + n, n - 1).then(ok, no), 800) : no(new Error(src));
+  i.src = src; });
+const getJSON = async (u, n = 4) => { try { const r = await fetch(u); if (!r.ok) throw new Error(u); return await r.json(); } catch (e) { if (n <= 1) throw e; await new Promise((ok) => setTimeout(ok, 800)); return getJSON(u, n - 1); } };
+function pixels(i) {
+  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+  const px = x.getImageData(0, 0, c.width, c.height).data, v = new Uint8Array(c.width * c.height);
+  for (let k = 0; k < v.length; k++) v[k] = px[4 * k];
+  return { v, w: c.width, h: c.height };
+}
+const M = await getJSON(U(DATA + "scene.json"));
+const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
+const [tgtI, itI, ixI] = await Promise.all(["target", "inp_traj", "inp_xpred"].map((n) => img(U(DATA + n + ".png"))));
+// TGT: the observed curtain; INT: the inpainting run's states C_0 .. C_N (given columns imposed); INX: the network's
+// clean prediction x-hat at each step
+const TGT = pixels(tgtI), INT = pixels(itI), INX = pixels(ixI), L = M.L, A = M.A, NSTEP = M.steps;
+const KNOWN = new Uint8Array(A);
+for (const [a, w] of M.known) for (let i = a; i < Math.min(A, a + w); i++) KNOWN[i] = 1;
+const COLS = []; for (let i = 0; i < A; i++) if (KNOWN[i]) COLS.push(i);
+const NK = COLS.length, P = NK / A;
+// the order the columns are picked in: a fixed shuffle
+const ORDER = COLS.slice(); { let r = 7; for (let i = ORDER.length - 1; i > 0; i--) { r = (r * 16807) % 2147483647; const j = r % (i + 1); [ORDER[i], ORDER[j]] = [ORDER[j], ORDER[i]]; } }
+const RANK = new Map(ORDER.map((c, i) => [c, i]));
+const curtCv = {};
+function curtOf(key, src, k) {
+  if (curtCv[key] && curtCv[key].k === k) return curtCv[key].c;
+  const c = (curtCv[key] && curtCv[key].c) || Object.assign(document.createElement("canvas"), { width: A, height: L });
+  const x = c.getContext("2d"), im = x.createImageData(A, L);
+  for (let i = 0; i < L * A; i++) { const r = src.v[k * L * A + i] * 3; im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * i); }
+  x.putImageData(im, 0, 0); curtCv[key] = { c, k }; return c;
+}
+
+// ---------------------------------------------------------------- layout (stage px)
+const GT = { x: 960, y: 190, w: 820, h: 210 };                    // the training curtain, wide: each column ~3 px
+const IN = { x: 330, y: 610, w: 520, h: 150 }, OUT = { x: 1270, y: 610, w: 520, h: 150 }, NET = { x: 800, y: 610, w: 150, h: 80 };
+const CH = { x: 90, y: 110, w: 300, h: 170 };                     // the chart of p's density (top left)
+const colX = (R, i) => R.x - R.w / 2 + (i + 0.5) / A * R.w;
+const TAU = 0.2, dens = (p) => Math.exp(-p / TAU);
+// a few draws of p (inverse CDF of the truncated exponential at fixed quantiles), then this curtain's
+const DRAWS = [0.62, 0.15, 0.83, 0.37].map((q) => -TAU * Math.log(1 - q * (1 - Math.exp(-1 / TAU)))).concat([P]);
+
+// ---------------------------------------------------------------- drawing
+const cv = $("cv"), g = cv.getContext("2d");
+const COL = {};
+const readCol = () => { const st = getComputedStyle(document.documentElement); for (const k of ["bg", "ink", "wire", "acc", "tagbg", "dim", "soft"]) COL[k] = st.getPropertyValue("--" + k).trim(); };
+readCol(); addEventListener("cw-theme", readCol);
+function label(id, x, y, a, anchor = "left") {
+  const e = $(id); e.style.opacity = a; if (a <= 0) return;
+  const w = anchor === "center" ? e.offsetWidth / 2 : anchor === "right" ? e.offsetWidth : 0;
+  e.style.transform = `translate(${x - w}px, ${y - e.offsetHeight / 2}px)`;
+}
+function arrow(x1, y1, x2, y2, a = 1, w = 2) {
+  if (a <= 0) return;
+  g.globalAlpha = a; g.strokeStyle = COL.wire; g.fillStyle = COL.wire; g.lineWidth = w;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  const an = Math.atan2(y2 - y1, x2 - x1), h = 10;
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - h * Math.cos(an - 0.4), y2 - h * Math.sin(an - 0.4)); g.lineTo(x2 - h * Math.cos(an + 0.4), y2 - h * Math.sin(an + 0.4)); g.fill();
+  g.globalAlpha = 1;
+}
+function curtain(R, cvs, a) {
+  if (a <= 0) return;
+  g.globalAlpha = a; g.imageSmoothingEnabled = false; g.drawImage(cvs, R.x - R.w / 2, R.y - R.h / 2, R.w, R.h);
+  g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.strokeRect(R.x - R.w / 2, R.y - R.h / 2, R.w, R.h); g.globalAlpha = 1;
+}
+// the given columns on a curtain: a translucent band over each, a tick inside the top edge; `upTo`: how many are shown
+function given(R, a, upTo = NK) {
+  if (a <= 0) return;
+  const cw = Math.max(2, R.w / A);
+  for (const c of COLS) {
+    if (RANK.get(c) >= upTo) continue;
+    const x = colX(R, c);
+    g.globalAlpha = 0.28 * a; g.fillStyle = "#ffffff"; g.fillRect(x - cw / 2 - 1, R.y - R.h / 2, cw + 2, R.h);
+    g.globalAlpha = a; g.fillStyle = COL.acc; g.fillRect(x - cw / 2, R.y - R.h / 2, cw, 10); g.fillRect(x - cw / 2, R.y + R.h / 2 - 10, cw, 10);
+  }
+  g.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------- one frame
+let capKey = "";
+function frame(t) {
+  g.clearRect(0, 0, 1600, 900);
+  // 1 the training curtain
+  const aGT = ease(ramp(t, ...T.gt));
+  curtain(GT, curtOf("gt", TGT, 0), aGT); label("lGT", GT.x - GT.w / 2, GT.y - GT.h / 2 - 22, aGT);
+
+  // 2 the fraction p, drawn from its density; the chart gives way to the inference sketch at the end
+  const aCh = ease(ramp(t, ...T.dist)) * (1 - ease(ramp(t, T.inf[0] - 0.6, T.inf[0])));
+  if (aCh > 0) {
+    const { x, y, w, h } = CH, px = (p) => x + p * w, py = (d) => y + h - d * (h - 12);
+    g.globalAlpha = aCh;
+    g.fillStyle = COL.soft; g.beginPath(); g.moveTo(px(0), py(0));
+    for (let i = 0; i <= 60; i++) g.lineTo(px(i / 60), py(dens(i / 60))); g.lineTo(px(1), py(0)); g.fill();
+    g.strokeStyle = COL.ink; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 60; i++) { const X = px(i / 60), Y = py(dens(i / 60)); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.stroke();
+    g.fillStyle = COL.dim; g.font = "500 14px system-ui"; g.textAlign = "center";
+    for (const p of [0, 0.2, 0.5, 1]) { g.fillText(p.toString(), px(p), y + h + 18); g.fillRect(px(p) - 0.5, y + h, 1, 5); }
+    g.textAlign = "left";
+    // the draws: a marker jumps through a few, then lands on this curtain's
+    if (t > T.draw[0]) {
+      const n = DRAWS.length, k = Math.min(n - 1, Math.floor(ramp(t, ...T.draw) * n)), p = DRAWS[k], last = k === n - 1;
+      g.strokeStyle = last ? COL.acc : COL.dim; g.lineWidth = last ? 3 : 2; g.beginPath(); g.moveTo(px(p), py(0)); g.lineTo(px(p), py(dens(p)) - 6); g.stroke();
+      g.fillStyle = last ? COL.acc : COL.dim; g.beginPath(); g.arc(px(p), py(dens(p)), 5, 0, 2 * Math.PI); g.fill();
+      $("lP").innerHTML = `p = ${p.toFixed(2)} <span class="d">→ ${Math.round(p * A)} of ${A} columns</span>`;
+      label("lP", x, y + h + 46, aCh);
+    } else label("lP", 0, 0, 0);
+    g.globalAlpha = 1;
+    label("lDist", x, y - 22, aCh);
+  } else { label("lDist", 0, 0, 0); label("lP", 0, 0, 0); }
+
+  // 3 the columns, picked one by one at random
+  const nPick = t < T.pick[0] ? 0 : Math.round(ease(ramp(t, ...T.pick)) * NK);
+  given(GT, aGT, nPick);
+
+  // 4 the input: noise with the given columns copied in (they fly down), and the mask channel under it
+  const aIn = ease(ramp(t, T.copy[0], T.copy[0] + 0.5));
+  const ks = Math.min(NSTEP - 1, Math.floor((t - T.steps) / T.stepDur)), ik = t < T.steps ? 0 : t >= T.stepsEnd ? NSTEP : ks;
+  const fly = ramp(t, T.copy[0] + 0.3, T.copy[1]);
+  if (aIn > 0) {
+    if (fly < 1) {                                                // noise only until the columns land
+      g.globalAlpha = aIn; g.imageSmoothingEnabled = false;
+      g.drawImage(curtOf("noise", INT, 0), IN.x - IN.w / 2, IN.y - IN.h / 2, IN.w, IN.h); g.globalAlpha = 1;
+      // state 0 already carries the given columns: cover them until the flight lands
+      const cw = IN.w / A;
+      for (const c of COLS) { g.globalAlpha = aIn * (1 - ease(ramp(fly, 0.85, 1))); g.fillStyle = COL.bg; g.fillRect(colX(IN, c) - cw / 2, IN.y - IN.h / 2, cw + 0.5, IN.h); }
+      g.globalAlpha = 1;
+      g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.globalAlpha = aIn; g.strokeRect(IN.x - IN.w / 2, IN.y - IN.h / 2, IN.w, IN.h); g.globalAlpha = 1;
+      // the columns in flight: the observed column, moving and shrinking from the training curtain to the input
+      if (fly > 0) {
+        const src = curtOf("gt", TGT, 0);
+        for (const c of COLS) {
+          const u = ease(clamp(fly * 1.4 - RANK.get(c) / NK * 0.4));
+          const x = lerp(colX(GT, c), colX(IN, c), u), y = lerp(GT.y, IN.y, u), h = lerp(GT.h, IN.h, u), w = lerp(Math.max(3, GT.w / A), Math.max(2, IN.w / A), u);
+          g.globalAlpha = 0.95; g.drawImage(src, c, 0, 1, L, x - w / 2, y - h / 2, w, h);
+        }
+        g.globalAlpha = 1;
+      }
+    } else curtain(IN, curtOf("in", INT, ik), aIn);
+    given(IN, aIn * ease(ramp(fly, 0.9, 1)));
+    // the mask channel: 1 on the given columns
+    const aM = ease(ramp(t, ...T.mask));
+    if (aM > 0) {
+      const my = IN.y + IN.h / 2 + 14, cw = Math.max(2, IN.w / A);
+      g.globalAlpha = aM; g.fillStyle = COL.tagbg; g.fillRect(IN.x - IN.w / 2, my, IN.w, 14); g.fillStyle = COL.ink;
+      for (const c of COLS) g.fillRect(colX(IN, c) - cw / 2, my, cw, 14);
+      g.globalAlpha = 1;
+    }
+    label("lIn", IN.x, IN.y - IN.h / 2 - 22, aIn, "center");
+    $("lStep").innerHTML = `<span class="d">t = ${(ik / NSTEP).toFixed(1)}</span>`;
+    label("lStep", IN.x, IN.y + IN.h / 2 + 48, aIn * (t >= T.steps && t < T.stepsEnd + 0.6 ? 1 : 0), "center");
+  } else { label("lIn", 0, 0, 0); label("lStep", 0, 0, 0); }
+
+  // 5 the U-Net and its output, the clean prediction x-hat at each step
+  const aN = ease(ramp(t, ...T.net));
+  if (aN > 0) {
+    g.globalAlpha = aN; g.fillStyle = COL.bg; g.fillRect(NET.x - NET.w / 2, NET.y - NET.h / 2, NET.w, NET.h);
+    if (t >= T.steps && t < T.stepsEnd) { g.fillStyle = COL.acc; g.globalAlpha = aN * 0.2 * (1 - ((t - T.steps) % T.stepDur) / T.stepDur); g.fillRect(NET.x - NET.w / 2, NET.y - NET.h / 2, NET.w, NET.h); }
+    g.globalAlpha = aN; g.strokeStyle = COL.ink; g.lineWidth = 2; g.strokeRect(NET.x - NET.w / 2, NET.y - NET.h / 2, NET.w, NET.h); g.globalAlpha = 1;
+    label("lNet", NET.x, NET.y, aN, "center");
+    arrow(IN.x + IN.w / 2 + 12, IN.y, NET.x - NET.w / 2 - 10, NET.y, aN);
+    arrow(NET.x + NET.w / 2 + 10, NET.y, OUT.x - OUT.w / 2 - 12, OUT.y, aN);
+    // the loop back: each step's prediction moves the input a step on
+    const yl = IN.y + IN.h / 2 + 80, xa = OUT.x - OUT.w / 2 - 40, xb = IN.x;
+    g.globalAlpha = aN; g.strokeStyle = COL.wire; g.lineWidth = 2; g.setLineDash([7, 6]);
+    g.beginPath(); g.moveTo(xa, OUT.y + 6); g.lineTo(xa, yl); g.lineTo(xb, yl); g.lineTo(xb, IN.y + IN.h / 2 + 34); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  } else label("lNet", 0, 0, 0);
+  const aO = ease(ramp(t, T.steps + 0.1, T.steps + 0.4));
+  if (aO > 0) { curtain(OUT, curtOf("out", INX, Math.max(0, ks)), aO); given(OUT, aO); }
+  label("lOut", OUT.x, OUT.y - OUT.h / 2 - 22, aO, "center");
+
+  // 6 at inference: earlier curtains (grey) cross the new one (red); the crossings are its given columns
+  const aI = ease(ramp(t, ...T.inf));
+  if (aI > 0) {
+    const S = { x: 240, y: 200, s: 200 }, x0 = S.x - S.s / 2, y0 = S.y - S.s / 2;
+    g.globalAlpha = aI; g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.strokeRect(x0, y0, S.s, S.s);
+    const old = [[0.05, 0.2, 0.95, 0.75], [0.3, 0.02, 0.62, 0.98], [0.02, 0.85, 0.9, 0.08], [0.78, 0.02, 0.88, 0.98], [0.02, 0.45, 0.98, 0.4]];
+    const nw = [0.12, 0.98, 0.7, 0.02];
+    g.strokeStyle = COL.dim; g.lineWidth = 2;
+    for (const [a, b, c, d] of old) { g.beginPath(); g.moveTo(x0 + a * S.s, y0 + b * S.s); g.lineTo(x0 + c * S.s, y0 + d * S.s); g.stroke(); }
+    g.strokeStyle = "#f0453a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0 + nw[0] * S.s, y0 + nw[1] * S.s); g.lineTo(x0 + nw[2] * S.s, y0 + nw[3] * S.s); g.stroke();
+    g.fillStyle = COL.acc;
+    for (const [a, b, c, d] of old) {                            // the crossings
+      const [p, q, r, s] = nw, den = (c - a) * (s - q) - (d - b) * (r - p);
+      if (Math.abs(den) < 1e-9) continue;
+      const u = ((p - a) * (s - q) - (q - b) * (r - p)) / den, v = ((p - a) * (d - b) - (q - b) * (c - a)) / den;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { g.beginPath(); g.arc(x0 + (a + u * (c - a)) * S.s, y0 + (b + u * (d - b)) * S.s, 6, 0, 2 * Math.PI); g.fill(); }
+    }
+    g.globalAlpha = 1;
+    label("lInf", x0, y0 + S.s + 24, aI);
+  } else label("lInf", 0, 0, 0);
+
+  // caption
+  const cap = CAPS.find(([a, b]) => t >= a && t < b);
+  if ((cap ? cap[2] : "") !== capKey) { capKey = cap ? cap[2] : ""; $("cap").innerHTML = capKey; }
+  $("cap").style.opacity = cap ? Math.min(ramp(t, cap[0], cap[0] + 0.4), 1 - ramp(t, cap[1] - 0.3, cap[1])) : 0;
+}
+
+// ---------------------------------------------------------------- fit and play
+function fit() {
+  const scale = Math.min(innerWidth / 1600, innerHeight / 900), dpr = Math.min(2, scale * devicePixelRatio);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  cv.width = Math.round(1600 * dpr); cv.height = Math.round(900 * dpr); g.setTransform(cv.width / 1600, 0, 0, cv.height / 900, 0, 0);
+}
+addEventListener("resize", fit); fit();
+let t = 0, playing = !STILL, last = performance.now(), visible = true;
+if (STILL) t = T.stepsEnd + 0.5;
+const qs = new URLSearchParams(location.search), qt = qs.get("t");
+if (qt !== null) { t = +qt; playing = false; }
+if (qs.get("embed") === "scroll") {
+  playing = false; $("pause").hidden = true;
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.8 + clamp(e.data.p) * (T.end - 0.8); });   // the first picture already there
+  parent.postMessage({ cw: "hello" }, "*");
+} else {
+  $("pause").classList.toggle("paused", !playing);
+  document.body.addEventListener("click", () => { playing = !playing; $("pause").classList.toggle("paused", !playing); });
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing && visible) { t += dt; if (t > T.end) t = 0; }
+  if (visible) frame(t);
+  requestAnimationFrame(loop);
+}
+new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

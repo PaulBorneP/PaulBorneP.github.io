@@ -67,9 +67,6 @@ body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
   <div class="lbl" id="lLat">U-Net features <span class="d">· height × along-track</span></div>
   <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ the same position along the track <span class="d">on each column</span></div>
   <div class="lbl" id="lX">cross-attention <span class="d">· all tokens → each block</span></div>
-  <div class="lbl" id="lGT">training curtain</div>
-  <div class="lbl" id="lIn">noise + known columns <span class="d">+ a mask</span></div>
-  <div class="lbl" id="lOut">predicted clean curtain <span class="d">· given columns kept</span></div>
   <div class="lbl" id="lVpe"><span class="sw" style="background:#3f9e55"></span>+ height <span class="d">on each row</span></div>
   <div id="cap"></div>
 </div>
@@ -110,20 +107,15 @@ T.ropeC = [T.grid[1] + 0.8, T.grid[1] + 1.3]; T.ropeCIn = [T.ropeC[1] + 0.3, T.r
 T.vpe = [T.ropeCIn[1] + 0.4, T.ropeCIn[1] + 0.9]; T.vpeIn = [T.vpe[1] + 0.3, T.vpe[1] + 1.3];
 T.unzoom = [T.vpeIn[1] + 1.6, T.vpeIn[1] + 2.6]; T.xattn = [T.unzoom[1] + 0.3, T.unzoom[1] + 1.5];
 T.steps = T.xattn[1] + 0.5; T.stepsEnd = T.steps + 10 * T.stepDur;
-// inpainting: the latent leaves; a training curtain, some of its columns given, noise elsewhere, N steps (a real
-// run of the model with those columns given), the given columns unchanged
-T.inp = T.stepsEnd + 1.6; T.inpGT = [T.inp + 0.4, T.inp + 1.0]; T.inpCols = [T.inpGT[1] + 0.6, T.inpGT[1] + 1.6];
-T.inpIn = [T.inpCols[1] + 0.3, T.inpCols[1] + 1.2]; T.inpSteps = T.inpIn[1] + 0.6; T.inpEnd = T.inpSteps + 10 * 0.3;
-T.out = [T.inpEnd + 3.0, T.inpEnd + 3.8]; T.end = T.out[1] + 0.3;
+// (the inpainting has its own animation: inpainting.html)
+T.inp = Infinity; T.out = [T.stepsEnd + 3.0, T.stepsEnd + 3.8]; T.end = T.out[1] + 0.3;
 const CAPS = [
   [0.2, T.sat[0], `A <b>conditioning network</b> encodes the top view into a feature map`],
   [T.sat[0], T.rope[0], `CloudSat's track selects the features under it: <b>one token per along-track pixel</b>`],
   [T.rope[0], T.up[1], `<b>RoPE</b> tags each token with its position along the track, so that each curtain column can find the token right above it`],
   [T.up[1], T.zoom[0], `<b>Flow matching</b>: a U-Net turns noise into a vertical curtain`],
   [T.zoom[0], T.unzoom[1], `Inside the U-Net, curtain features get the <b>same RoPE</b> per column and a <b>height encoding</b> per row`],
-  [T.unzoom[1], T.inp, `Each U-Net block <b>cross-attends</b> to all the tokens, at every one of the N steps`],
-  [T.inp, T.inpIn[1], `<b>Inpainting</b>: for half of the training curtains, a random set of columns is given`],
-  [T.inpIn[1], T.end + 1, `The model generates the rest; at inference, the given columns are where earlier curtains cross`],
+  [T.unzoom[1], T.end + 1, `Each U-Net block <b>cross-attends</b> to all the tokens, at every one of the N steps`],
 ];
 
 // ---------------------------------------------------------------- data
@@ -143,24 +135,11 @@ const getJSON = async (u, n = 4) => { try { const r = await fetch(u); if (!r.ok)
 const M = await getJSON(U(DATA + "scene.json"));
 const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
 $("topImg").src = U(DATA + "topview.png"); $("featImg").src = U(DATA + "features.png");
-const [trajI, featI, tgtI, xpI, itI, ixI] = await Promise.all(["traj", "features", "target", "xpred", "inp_traj", "inp_xpred"].map((n) => img(U(DATA + n + ".png"))));
+const [trajI, featI, tgtI, xpI] = await Promise.all(["traj", "features", "target", "xpred"].map((n) => img(U(DATA + n + ".png"))));
 // TRAJ: the ODE's states C_0 .. C_N; XP: the network's output at each step, its clean prediction x-hat (the model
-// predicts x; the next state is a step towards it); INT / INX: the same for a real inpainting run (same noise)
-const TRAJ = pixels(trajI), FPX = pixels(featI, true), TGT = pixels(tgtI), XP = pixels(xpI), INT = pixels(itI), INX = pixels(ixI);
+// predicts x; the next state is a step towards it)
+const TRAJ = pixels(trajI), FPX = pixels(featI, true), TGT = pixels(tgtI), XP = pixels(xpI);
 const L = M.L, A = M.A, NSTEP = M.steps;
-// that run's given columns: runs along the track, ~20 % of it (the paper's mean at tau = 0.2)
-const KNOWN = new Uint8Array(A);
-for (const [a, w] of M.known) for (let i = a; i < Math.min(A, a + w); i++) KNOWN[i] = 1;
-// row k of a stack of curtains into a canvas (turbo)
-const mixCv = {};
-function curtOf(key, src, k) {
-  if (mixCv[key] && mixCv[key].tag === `${k}`) return mixCv[key].c;
-  const c = (mixCv[key] && mixCv[key].c) || Object.assign(document.createElement("canvas"), { width: A, height: L });
-  const x = c.getContext("2d"), im = x.createImageData(A, L);
-  for (let i = 0; i < L * A; i++) { const r = src.v[k * L * A + i] * 3; im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * i); }
-  x.putImageData(im, 0, 0); mixCv[key] = { c, tag: `${k}` }; return c;
-}
-
 // curtains: state k of the trajectory into a canvas (turbo)
 function curtCanvas(id) { const c = $(id).querySelector("canvas"); c.width = A; c.height = L; return { c, x: c.getContext("2d"), img: c.getContext("2d").createImageData(A, L), k: -1 }; }
 const CV = { c0: curtCanvas("c0"), c1: curtCanvas("c1") };
@@ -178,7 +157,8 @@ const K = 33, TOKY = 550, CUBE = 11, GAP = 2.2;                   // tokens: one
 const tokIdx = range(K).map((k) => Math.round(k * (A - 1) / (K - 1)));
 const tokX = (k, cx) => cx - (K * (CUBE + GAP)) / 2 + k * (CUBE + GAP) + CUBE / 2;
 const ROPEY = 605;
-const UP = 150;                                                 // how far the conditioning moves up
+const UP = 150;
+const SAT_UP = 135;                                             // CloudSat's height above the map, stage px                                                 // how far the conditioning moves up
 const DEC_Y = 705, C0 = { x: 250, w: 290, h: 92 }, C1 = { x: 1350, w: 290, h: 92 };
 const BLOCKS = [[104, 44], [74, 30], [48, 19], [30, 11], [48, 19], [74, 30], [104, 44]];   // the U-Net's features: along-track x height, an hourglass
 const BGAP = 36, BX0 = 800 - (BLOCKS.reduce((s, b) => s + b[0], 0) + BGAP * (BLOCKS.length - 1)) / 2;
@@ -187,13 +167,14 @@ const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 20, ch: 15 };
 
 // the top view and the feature map lie flat, seen at an angle: image (u, v) in [0, 1]^2 -> the stage, an oblique
 // projection (rows squashed by FLAT_C, the far edge shifted right by FLAT_K), centred on f.x, f.y
-const FLAT_C = 0.52, FLAT_K = 0.42;
-const flat = (f, u, v) => [f.x - f.s * (1 + FLAT_K) / 2 + u * f.s + (1 - v) * f.s * FLAT_K, f.y - f.s * FLAT_C / 2 + v * f.s * FLAT_C];
+const FLAT_C = 0.6, YAW = 0.42, CY = Math.cos(YAW), SY = Math.sin(YAW);
+const flat = (f, u, v) => { const px = (u - 0.5) * f.s, py = (v - 0.5) * f.s; return [f.x + CY * px - SY * py, f.y + FLAT_C * (SY * px + CY * py)]; };
+const FLAT_HW = (CY + SY) / 2, FLAT_HH = FLAT_C * (CY + SY) / 2;   // half width, half height of the drawn map, per unit side
 const trackPt = (i, f) => flat(f, (M.xs[i] + 0.5) / M.grid, (M.ys[i] + 0.5) / M.grid);
 function placeFlat(id, f, a) {                                  // an s x s element, mapped by the same projection
   const e = $(id), [x0, y0] = flat(f, 0, 0);
   e.style.transformOrigin = "0 0"; e.style.width = e.style.height = `${f.s}px`; e.style.opacity = a;
-  e.style.transform = `matrix(1, 0, ${-FLAT_K}, ${FLAT_C}, ${x0}, ${y0})`;
+  e.style.transform = `matrix(${CY}, ${FLAT_C * SY}, ${-SY}, ${FLAT_C * CY}, ${x0}, ${y0})`;
 }
 const featCol = (i) => { const o = 4 * (M.ys[i] * FPX.w + M.xs[i]); return [FPX.px[o], FPX.px[o + 1], FPX.px[o + 2]]; };
 const ropeCol = (k, a = 1) => `hsla(${262 + 24 * Math.sin(k * 0.5)}, 55%, ${55 + 14 * Math.cos(k * 0.5)}%, ${a})`;
@@ -262,13 +243,13 @@ function frame(t) {
   g.clearRect(0, 0, 1600, 900);
   const up = ease(ramp(t, ...T.up)) * UP;                      // the conditioning's upward shift
   const zOut = ease(ramp(t, ...T.unzoom)), zoom = ease(ramp(t, ...T.zoom)) * (1 - zOut), fadeAll = 1 - ease(ramp(t, ...T.out));
-  const inpA = ease(ramp(t, T.inp, T.inp + 0.6));
-  const condA = fadeAll * (1 - 0.65 * Math.max(zoom, inpA));                 // the latent leaves for the inpainting                    // the conditioning dims during the zoom
+  const inpA = 0;                                               // (the inpainting is its own animation)
+  const condA = fadeAll * (1 - 0.65 * zoom);                    // the conditioning dims during the zoom
   const im = { ...IMG, y: IMG.y - up }, ft = { ...FEAT, y: FEAT.y - up }, cd = { ...COND, y: COND.y - up };
 
   // I -> phi_cond -> F
   const aI = ease(ramp(t, ...T.img)) * condA, aC = ease(ramp(t, ...T.cond)) * condA, aF = ease(ramp(t, ...T.feat)) * condA;
-  placeFlat("img", im, aI); label("lImg", im.x, im.y - im.s * FLAT_C / 2 - 24, aI, "center");
+  placeFlat("img", im, aI); label("lImg", im.x, im.y - im.s * FLAT_HH - 24, aI, "center");
   box(cd.x, cd.y, 150, 80, aC); label("lCond", cd.x, cd.y, aC, "center");
   arrow(im.x + im.s / 2 + 12, im.y, cd.x - 87, cd.y, COL.wire, aC);
   arrow(cd.x + 87, cd.y, ft.x - ft.s / 2 - 16, ft.y, COL.wire, aF);
@@ -277,7 +258,9 @@ function frame(t) {
   // F as a flat slab: its 80 channels as a thickness under the map (front face, right face)
   if (aF > 0) {
     const d = SLAB * 1.6 * ease(ramp(t, T.feat[0] + 0.2, T.feat[1]));
-    const [ax, ay] = flat(ft, 0, 1), [bx, by] = flat(ft, 1, 1), [cx, cy] = flat(ft, 1, 0);
+    // the two edges facing the viewer: from the lowest corner to its neighbours
+    const P = [flat(ft, 0, 0), flat(ft, 1, 0), flat(ft, 1, 1), flat(ft, 0, 1)], lo = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0);
+    const [ax, ay] = P[(lo + 3) % 4], [bx, by] = P[lo], [cx, cy] = P[(lo + 1) % 4];
     g.globalAlpha = aF;
     g.fillStyle = "#6a6a6a"; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by + d); g.lineTo(ax, ay + d); g.fill();
     g.fillStyle = "#3a3a3a"; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx, cy + d); g.lineTo(bx, by + d); g.fill();
@@ -285,7 +268,7 @@ function frame(t) {
     for (let k = 1; k < 4; k++) { const o = d * k / 4; g.beginPath(); g.moveTo(ax, ay + o); g.lineTo(bx, by + o); g.lineTo(cx, cy + o); g.stroke(); }
     g.globalAlpha = 1;
   }
-  placeFlat("feat", ft, aF); label("lFeat", ft.x, ft.y - ft.s * FLAT_C / 2 - 24, aF, "center");
+  placeFlat("feat", ft, aF); label("lFeat", ft.x, ft.y - ft.s * FLAT_HH - 24, aF, "center");
 
   // CloudSat over F, marking the mask
   const u = -0.15 + 1.3 * ramp(t, ...T.sat), drawn = t < T.sat[0] ? 0 : clamp(u);
@@ -295,15 +278,20 @@ function frame(t) {
     for (let i = 0; i <= Math.round(drawn * (A - 1)); i++) { const [x, y] = trackPt(i, ft); i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke(); g.globalAlpha = 1;
   }
-  label("lMask", ft.x + ft.s * (1 + FLAT_K) / 2 + 14, ft.y + ft.s * FLAT_C / 2 + 4, ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
+  label("lMask", ft.x + ft.s * FLAT_HW + 14, ft.y + ft.s * FLAT_HH - 10, ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
   const satOn = t > T.sat[0] - 0.3 && t < T.sat[1] + 0.3;
-  if (sat) {
-    sat.visible = satOn;
+  if (sat) sat.visible = satOn;
+  {
     if (satOn) {
       const f = clamp(u, -0.15, 1.15) * (A - 1), i = clamp(Math.floor(f), 0, A - 2);
       const [xa, ya] = trackPt(i, ft), [xb, yb] = trackPt(i + 1, ft), [x0, y0] = trackPt(0, ft), [x1, y1] = trackPt(A - 1, ft);
       const w = f - i, x = u < 0 || u > 1 ? lerp(x0, x1, u) : lerp(xa, xb, w), y = u < 0 || u > 1 ? lerp(y0, y1, u) : lerp(ya, yb, w);
-      sat.position.set(x + 4, -(y - 40), 200); sat.rotation.z = Math.atan2(-(y1 - y0), x1 - x0) - Math.PI / 2;
+      if (sat) sat.position.set(x, -(y - SAT_UP), 200), sat.rotation.z = Math.atan2(-(y1 - y0), x1 - x0) - Math.PI / 2;
+      // the radar beam: a narrow cone from the satellite down to the point being read
+      const fa = Math.min(ramp(t, T.sat[0] - 0.3, T.sat[0]), 1 - ramp(t, T.sat[1], T.sat[1] + 0.3)) * condA * (u >= 0 && u <= 1 ? 1 : 0.3);
+      g.globalAlpha = 0.28 * fa; g.fillStyle = "#f0453a"; g.beginPath(); g.moveTo(x - 2, y - SAT_UP + 18); g.lineTo(x + 2, y - SAT_UP + 18); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.fill();
+      g.globalAlpha = 0.9 * fa; g.strokeStyle = "#f0453a"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - SAT_UP + 18); g.lineTo(x, y); g.stroke();
+      g.beginPath(); g.ellipse(x, y, 9, 9 * FLAT_C, 0, 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
     }
   }
 
@@ -428,31 +416,6 @@ function frame(t) {
     label("lVpe", x0, y0 + rows * ch + 26, va, "left");
     frameRect(x, y, cols * cw + 6, rows * ch + 6, COL.ink, gA, 2.5);
   }
-  // ---- inpainting: training curtain -> its kept columns + noise (+ mask) -> N steps -> prediction, kept columns unchanged
-  const IY = 650, IW = 330, IH = 104, XG = 300, XI = 800, XO = 1300;
-  const aG = ease(ramp(t, ...T.inpGT)) * fadeAll, aCols = ease(ramp(t, ...T.inpCols)) * fadeAll, aIn = ease(ramp(t, ...T.inpIn)) * fadeAll;
-  const ks = Math.min(NSTEP - 1, Math.floor((t - T.inpSteps) / 0.3)), ik = t < T.inpSteps ? 0 : t >= T.inpEnd ? NSTEP : ks;
-  const aOut = ease(ramp(t, T.inpSteps + 0.1, T.inpSteps + 0.4)) * fadeAll;
-  const curt = (cvs, x, a) => { if (a <= 0) return; g.globalAlpha = a; g.imageSmoothingEnabled = false; g.drawImage(cvs, x - IW / 2, IY - IH / 2, IW, IH); g.globalAlpha = 1; };
-  const marks = (x, a) => { if (a <= 0) return; g.globalAlpha = a; g.fillStyle = COL.acc;   // a thin tick inside the top edge of each given column
-    for (let i = 0; i < A; i++) if (KNOWN[i]) g.fillRect(x - IW / 2 + (i + 0.5) / A * IW - 0.75, IY - IH / 2, 1.5, 9);
-    g.globalAlpha = 1; };
-  curt(curtOf("gt", TGT, 0), XG, aG); frameRect(XG, IY, IW, IH, COL.ink, aG * (1 - aCols * 0.6), 2); marks(XG, aCols);
-  label("lGT", XG, IY - IH / 2 - 24, aG, "center");
-  arrow(XG + IW / 2 + 14, IY, XI - IW / 2 - 14, IY, COL.wire, aIn);
-  curt(curtOf("in", INT, ik), XI, aIn); frameRect(XI, IY, IW, IH, COL.ink, aIn, 2); marks(XI, aIn);
-  if (aIn > 0) {                                             // the mask channel under it: 1 on the known columns
-    g.globalAlpha = aIn; g.fillStyle = COL.tagbg; g.fillRect(XI - IW / 2, IY + IH / 2 + 12, IW, 12); g.fillStyle = COL.ink;
-    for (let a = 0; a < A; a++) if (KNOWN[a]) g.fillRect(XI - IW / 2 + a / A * IW, IY + IH / 2 + 12, IW / A + 0.5, 12);
-    g.globalAlpha = 1;
-  }
-  label("lIn", XI, IY - IH / 2 - 24, aIn, "center");
-  if (aIn > 0) { $("lStep").innerHTML = `<span class="d">t = ${(ik / NSTEP).toFixed(1)}</span>`; label("lStep", XI, IY + IH / 2 + 46, aIn * (t < T.inpEnd + 0.4 ? 1 : 0), "center"); }
-  arrow(XI + IW / 2 + 14, IY, XO - IW / 2 - 14, IY, COL.wire, aIn);
-  if (aIn > 0) label("lFlow", (XI + XO) / 2, IY + 30, aIn, "center");
-  curt(curtOf("out", INX, Math.max(0, ks)), XO, aOut); frameRect(XO, IY, IW, IH, COL.ink, aOut, 2); marks(XO, aOut);
-  label("lOut", XO, IY - IH / 2 - 24, aOut, "center");
-
   // caption
   const cap = CAPS.find(([a, b]) => t >= a && t < b);
   if ((cap ? cap[2] : "") !== capKey) { capKey = cap ? cap[2] : ""; $("cap").innerHTML = capKey; }

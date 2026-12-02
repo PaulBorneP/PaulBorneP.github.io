@@ -32,8 +32,8 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .el { position: absolute; opacity: 0; will-change: transform, opacity; }
 .el > img, .el > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sq img, .sq canvas { image-rendering: pixelated; }
-#img > img { inset: 12% 0; height: 76%; transform: perspective(900px) rotateX(48deg); transform-origin: 50% 50%; }   /* the top view lies flat, seen at an angle */
-#img > .tag { top: calc(88% + 4px); }
+#img > img { transform: scaleY(0.6) scale(0.76) rotate(24deg); transform-origin: 50% 50%; }   /* the top view lies flat: an orthographic view, turned and foreshortened */
+#img > .tag { top: calc(80% + 6px); }
 .tag { position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); white-space: nowrap;
   font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); }
 .tag.up { top: auto; bottom: calc(100% + 10px); left: 0; transform: none; }
@@ -290,9 +290,13 @@ band.geometry.index = ribGeo.index.clone(); band.renderOrder = 4; world.add(band
 const BAND = 2;                                            // its half width, in track pixels
 const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0xf0453a, transparent: true })); world.add(beam);
+// the radar's footprint as a narrow translucent cone around the beam (unit height, scaled to the satellite's)
+const coneGeo = new THREE.CylinderGeometry(0.004, 0.022, 1, 24, 1, true).translate(0, 0.5, 0);
+const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+cone.renderOrder = 6; world.add(cone); cone.visible = false;
 
 // CloudSat (its meshes are Draco-compressed: the decoder comes from Google's CDN, as in three.js's examples)
-const SAT_Y = BOX_H + 0.28;
+const SAT_Y = BOX_H + 0.5;                                 // high enough that its beam shows above the clouds
 let sat = null; const satMats = [];
 new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"))
   .load(U("models/cloudsat.glb"), (g) => {
@@ -310,7 +314,7 @@ const along = (u) => {
 // seen from the south (a little west of it): the floor in the same orientation as the top-view image
 const target = new THREE.Vector3(0.5, BOX_H * 0.55, 0.5);
 function placeCamera(t) {
-  const az = Math.PI / 2 + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.55, r = 2.75;   // the volume turned 90° clockwise from the west view: the top view's orientation
+  const az = Math.PI / 2 + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.42, r = 2.75;   // the volume turned 90° clockwise from the west view: the top view's orientation
   camera.position.set(target.x + r * Math.cos(el) * Math.cos(az), target.y + r * Math.sin(el), target.z + r * Math.cos(el) * Math.sin(az));
   camera.lookAt(target);
 }
@@ -419,8 +423,9 @@ function frame(t) {
       const { p, d } = along(satU);
       beamGeo.attributes.position.setXYZ(0, p.x, SAT_Y - 0.03, p.z); beamGeo.attributes.position.setXYZ(1, p.x, 0.002, p.z);
       beamGeo.attributes.position.needsUpdate = true; beam.material.opacity = fade * (satU >= 0 && satU <= 1 ? 1 : 0.25); beam.visible = true;
+      cone.visible = true; cone.position.set(p.x, 0.002, p.z); cone.scale.set(1, SAT_Y - 0.03, 1); cone.material.opacity = 0.22 * beam.material.opacity;
       if (sat) { sat.visible = true; sat.position.set(p.x, SAT_Y, p.z); sat.rotation.y = Math.atan2(d.x, d.z); for (const mm of satMats) mm.opacity = fade; }
-    } else { beam.visible = false; if (sat) sat.visible = false; }
+    } else { beam.visible = cone.visible = false; if (sat) sat.visible = false; }
     placeCamera(t); world.updateMatrixWorld();
     u.uCamLocal.value.copy(camera.position).applyMatrix4(box.matrixWorld.clone().invert());
     renderer.render(scene, camera);
