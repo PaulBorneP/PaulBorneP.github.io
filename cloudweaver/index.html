@@ -105,6 +105,7 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
 .kick { margin: 6px 0 12px; color: var(--text); font-size: 16px; }
@@ -117,7 +118,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .legend .lbar { height: 8px; border: 1px solid var(--line); margin: 2px 0; }
 .legend .ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; }
 .sgrid { min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 28px; align-items: stretch;
-  --sq: clamp(140px, calc((100svh - 260px) / 2), 360px); margin: auto 0; }
+  --sq: clamp(120px, calc((100svh - 340px) / 2), 340px); margin: auto 0; }
 .tops { display: flex; flex-direction: column; gap: 8px; }
 .cap { font-size: 13px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap b { color: var(--ink); font-weight: 600; }
@@ -223,32 +224,9 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 </section>
 
 <!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
-<section id="infer" class="scrolly" style="height: 880vh">
+<section id="infer" class="scrolly" style="height: 940vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
-  </div></div>
-</section>
-
-<section id="seeds" class="scrolly" style="height: 630vh">
-  <div class="sticky"><div class="wide">
-    <div class="shead">
-      <h2>Same top view, different 3D clouds</h2>
-      <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
-      <div class="legends" id="legends"></div>
-    </div>
-    <p class="kick">Scroll to change the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
-    <div class="sgrid">
-      <div class="tops">
-        <div><div class="cap"><b>Observed</b> 6.2 µm image</div><div class="sq" data-top="obs"><canvas></canvas><svg></svg></div></div>
-        <div><div class="cap"><b>Rendered</b> from the generated 3D cloud</div><div class="sq" data-top="ren"><canvas></canvas><svg></svg></div></div>
-      </div>
-      <div class="curts">
-        <div class="curt"><div class="cap"><b>Observed curtain</b> (radar + lidar)</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="target"><canvas></canvas></div></div></div>
-        <div class="curt"><div class="cap"><b>Generated curtain</b> on the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="oracle"><canvas></canvas></div></div></div>
-        <div class="curt"><div class="cap"><b>Generated 3D cloud</b>, read along the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="back"><canvas></canvas></div></div></div>
-      </div>
-    </div>
-    <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
   </div></div>
 </section>
 
@@ -276,6 +254,30 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div>
   <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
 </section>
+
+<section id="seeds" class="scrolly" style="height: 630vh">
+  <div class="sticky"><div class="wide"><div class="sframe">
+    <div class="shead">
+      <h2>Same top view, different 3D clouds</h2>
+      <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
+      <div class="legends" id="legends"></div>
+    </div>
+    <p class="kick">Scroll to change the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
+    <div class="sgrid">
+      <div class="tops">
+        <div><div class="cap"><b>Observed</b> 6.2 µm image</div><div class="sq" data-top="obs"><canvas></canvas><svg></svg></div></div>
+        <div><div class="cap"><b>Rendered</b> from the generated 3D cloud</div><div class="sq" data-top="ren"><canvas></canvas><svg></svg></div></div>
+      </div>
+      <div class="curts">
+        <div class="curt"><div class="cap"><b>Observed curtain</b> (radar + lidar)</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="target"><canvas></canvas></div></div></div>
+        <div class="curt"><div class="cap"><b>Generated curtain</b> on the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="oracle"><canvas></canvas></div></div></div>
+        <div class="curt"><div class="cap"><b>Generated 3D cloud</b>, read along the observed track</div><div class="cv"><div class="yax"></div><div class="plot" data-curt="back"><canvas></canvas></div></div></div>
+      </div>
+    </div>
+    <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
+  </div></div></div>
+</section>
+
 <section id="time" class="scrolly" style="height: 600vh">
   <div class="sticky"><div class="wide">
     <div class="shead"><h2>Through time</h2></div>

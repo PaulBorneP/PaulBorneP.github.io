@@ -54,6 +54,7 @@ body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
   <div class="lbl" id="lFeat">features <span class="d">· once per image</span></div>
   <div class="lbl p" id="lNet">U-Net</div>
   <div class="lbl" id="lCount"></div>
+  <div class="lbl" id="lNN">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
   <div class="lbl" id="lGiven">given columns <span class="d">· where earlier curtains cross</span></div>
   <div id="cap"></div>
 </div>
@@ -79,14 +80,14 @@ const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NFIRST = 5, NALL = 200;
 const T = { img: [0, 0.6], enc: [0.8, 1.3], feat: [1.6, 2.3], net: [2.6, 3.1], view: [2.8, 3.8], first: 4.4, slot: 3.4 };
 T.cur = (k) => T.first + k * T.slot;                        // curtain k (0-based) of the first five: its line, then its steps
-T.fast = [T.cur(NFIRST) + 0.4, T.cur(NFIRST) + 5.4]; T.nn = [T.fast[1] + 0.8, T.fast[1] + 4.0];
-T.render = [T.nn[1] + 0.3, T.nn[1] + 1.8]; T.end = T.render[1] + 4.5;
+T.fast = [T.cur(NFIRST) + 0.4, T.cur(NFIRST) + 5.4]; T.nn = [T.fast[1] + 0.8, T.fast[1] + 5.6];
+T.render = [T.nn[1] + 0.6, T.nn[1] + 2.4]; T.end = T.render[1] + 4.5;
 const CAPS = [
   [0.2, T.cur(0), `The top view is <b>encoded once</b>`],
   [T.cur(0), T.cur(1), `A <b>curtain</b> is generated along a line through the volume`],
   [T.cur(1), T.fast[0], `Each new curtain is given the values of the earlier ones <b>where they cross</b>, and generates the rest`],
   [T.fast[0], T.nn[0], `And so on, for <b>200 curtains</b>`],
-  [T.nn[0], T.render[0], `The remaining voxels take the value of the <b>nearest curtain</b>`],
+  [T.nn[0], T.render[0], `<b>Nearest neighbour</b>: the voxels between the curtains take the value of the closest one`],
   [T.render[0], T.end + 1, `A full <b>3D cloud</b>, from a single satellite image`],
 ];
 
@@ -184,20 +185,20 @@ const XMARK = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => 
   l.renderOrder = 5; world.add(l); return l; }));
 // the cloud: a raymarch of the volume, shown where the nearest curtain is closer than uFill (the nearest-neighbour fill)
 const volTex = new THREE.Data3DTexture(VOL, W, H, L); volTex.format = THREE.RedFormat; volTex.minFilter = volTex.magFilter = THREE.LinearFilter; volTex.unpackAlignment = 1; volTex.needsUpdate = true;
-const DIST = new Uint8Array(W * H); {
+const DIST = new Uint8Array(W * H), NEAR = new Uint16Array(W * H); {
   const segs = LINES.map(([x1, y1, x2, y2]) => [x1 * W, y1 * H, x2 * W, y2 * H]); let mx = 0; const dd = new Float32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let b = 1e9; for (const [a1, b1, a2, b2] of segs) { const vx = a2 - a1, vy = b2 - b1, u = clamp(((x + 0.5 - a1) * vx + (y + 0.5 - b1) * vy) / (vx * vx + vy * vy)); b = Math.min(b, Math.hypot(a1 + u * vx - x - 0.5, b1 + u * vy - y - 0.5)); }
-    dd[y * W + x] = b; mx = Math.max(mx, b); }
+    let b = 1e9, bi = 0; segs.forEach(([a1, b1, a2, b2], j) => { const vx = a2 - a1, vy = b2 - b1, u = clamp(((x + 0.5 - a1) * vx + (y + 0.5 - b1) * vy) / (vx * vx + vy * vy)), d = Math.hypot(a1 + u * vx - x - 0.5, b1 + u * vy - y - 0.5); if (d < b) { b = d; bi = j; } });
+    dd[y * W + x] = b; NEAR[y * W + x] = bi; mx = Math.max(mx, b); }
   for (let i = 0; i < W * H; i++) DIST[i] = Math.round(255 * dd[i] / mx); }
 const distTex = new THREE.DataTexture(DIST, W, H, THREE.RedFormat); distTex.needsUpdate = true;
 const volMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, glslVersion: THREE.GLSL3,
-  uniforms: { uA: { value: volTex }, uD: { value: distTex }, uFill: { value: 0 }, uAlpha: { value: 0 }, uH: { value: BOX_H },
+  uniforms: { uA: { value: volTex }, uD: { value: distTex }, uLut: { value: null }, uTurbo: { value: 1 }, uFill: { value: 0 }, uAlpha: { value: 0 }, uH: { value: BOX_H },
     uCamLocal: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(-0.45, 0.85, -0.3).normalize() }, uDark: { value: 0 } },
   vertexShader: `out vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `precision highp float; precision highp sampler3D;
-    in vec3 vPos; out vec4 fragOut; uniform sampler3D uA; uniform sampler2D uD; uniform float uFill, uAlpha, uH, uDark; uniform vec3 uCamLocal, uSun;
+    in vec3 vPos; out vec4 fragOut; uniform sampler3D uA; uniform sampler2D uD, uLut; uniform float uFill, uAlpha, uH, uDark, uTurbo; uniform vec3 uCamLocal, uSun;
     float dens(vec3 p){ if (texture(uD, p.xz).r > uFill) return 0.0; return texture(uA, vec3(p.x, p.z, 1.0 - p.y / uH)).r; }
     void main(){
       vec3 ro = uCamLocal, rd = normalize(vPos - uCamLocal), inv = 1.0 / rd;
@@ -214,12 +215,15 @@ const volMat = new THREE.ShaderMaterial({
         for (int j = 1; j <= 5; j++) sh += dens(p + uSun * uH * 0.12 * float(j));
         float lit = exp(-sh * 2.0);
         vec3 col = mix(vec3(0.30, 0.36, 0.48), vec3(0.98), lit) * mix(0.8, 1.0, p.y / uH);
+        col = mix(col, texture(uLut, vec2(g, 0.5)).rgb * mix(0.75, 1.0, lit), uTurbo);   // the fill in the curtains' colours
         C += T * s * col; T *= 1.0 - s;
       }
       float al = (1.0 - T) * uAlpha; if (al < 0.003) discard;
       fragOut = vec4(C / max(1.0 - T, 1e-4), al);
     }`,
 });
+{ const lut = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) lut.set([LUT[3 * i], LUT[3 * i + 1], LUT[3 * i + 2], 255], 4 * i);
+  const lt = new THREE.DataTexture(lut, 256, 1); lt.colorSpace = THREE.SRGBColorSpace; lt.magFilter = lt.minFilter = THREE.LinearFilter; lt.needsUpdate = true; volMat.uniforms.uLut.value = lt; }
 const volBox = new THREE.Mesh(boxGeo, volMat); volBox.renderOrder = 2; world.add(volBox);
 const target = new THREE.Vector3(0.5, BOX_H * 0.4, 0.5);
 function placeCamera(t) {
@@ -306,7 +310,7 @@ function frame(t) {
       else if (k === i) { const s = Math.floor(stepU * 10) / 10; paint(i, s); a = ease(ramp(ts, 0.6, 0.9)); }
       if (t >= T.fast[0]) a *= lerp(1, 0.55, ramp(t, T.fast[0], T.fast[0] + 1));
     } else if (i < nFast) { paint(i, 1, 10); a = 0.55; }
-    a *= curtA * (1 - 0.6 * nn); C.m.material.opacity = a; C.m.visible = a > 0.003;
+    a *= curtA * (1 - nn); C.m.material.opacity = a; C.m.visible = a > 0.003;
     const fl = FLOORLINE[i];
     fl.material.opacity = (i === k ? ease(ramp(ts, 0, 0.6)) : i < NFIRST && (k > i || t >= T.fast[0]) ? 0.5 : i < nFast ? 0.35 : 0) * curtA;
     fl.material.color.set(i === k ? 0xf0453a : 0x888888); fl.visible = fl.material.opacity > 0.003;
@@ -317,7 +321,10 @@ function frame(t) {
   label("lGiven", 820, 90, anyX);
   $("lCount").innerHTML = `curtain ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
   label("lCount", 1420, 90, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - nn), "left");
-  volMat.uniforms.uFill.value = 0.02 + nn * 1.0; volMat.uniforms.uAlpha.value = ease(ramp(t, T.nn[0], T.nn[0] + 0.4));
+  const blocky = t < T.render[0] + 0.4;
+  if (volTex.userData.blocky !== blocky) { volTex.userData.blocky = blocky; volTex.minFilter = volTex.magFilter = blocky ? THREE.NearestFilter : THREE.LinearFilter; volTex.needsUpdate = true; }
+  label("lNN", 720, 90, ease(ramp(t, T.nn[0], T.nn[0] + 0.4)) * (1 - ease(ramp(t, T.render[0], T.render[0] + 0.5))));
+  volMat.uniforms.uFill.value = 0.02 + nn * 1.0; volMat.uniforms.uAlpha.value = ease(ramp(t, T.nn[0], T.nn[0] + 0.4)); volMat.uniforms.uTurbo.value = 1 - rend;
   volBox.visible = volMat.uniforms.uAlpha.value > 0.003;
   placeCamera(t); world.updateMatrixWorld();
   volMat.uniforms.uCamLocal.value.copy(camera.position).applyMatrix4(volBox.matrixWorld.clone().invert());
