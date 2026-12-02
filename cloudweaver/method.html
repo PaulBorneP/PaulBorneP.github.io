@@ -39,19 +39,17 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .tag.obs, .tag.fdl, .tag.cw { color: #fff; }
 .curt canvas { image-rendering: pixelated; }
 #curtObs, #curtPred { background: var(--curt); }
-@font-face { font-family: "CloudweaverSoft"; src: url("fonts/CloudweaverSoft.otf") format("opentype"); font-display: block; }
 .chip { display: grid; place-items: center; color: var(--strong); text-align: center; }
 .chip .bg { position: absolute; inset: 0; background: var(--bg); border: 2px solid var(--strong); }
-.chip span { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); line-height: 1.15; }
+.chip > span { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); line-height: 1.15; }
 .chip .f { font-size: 21px; } .chip .f small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 3px; }
-.chip .c { font: normal 33px/1 "CloudweaverSoft", var(--font); } .chip .c small { display: block; font: 500 13px var(--font); color: var(--dim); margin-top: 4px; }
+.chip .c { font-size: 21px; } .chip .c small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 3px; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; }
 #wires { position: absolute; inset: 0; width: 1600px; height: 900px; overflow: visible; pointer-events: none; }
-#cap { position: absolute; left: 0; right: 0; top: 806px; text-align: center; font-size: 27px; color: var(--ink); }
+#cap { position: absolute; left: 0; right: 0; top: 768px; text-align: center; font-size: 27px; color: var(--ink); }
 #cap b { font-weight: 700; color: var(--strong); }
-#head { position: absolute; left: 0; right: 0; top: 34px; text-align: center; font-size: 38px; font-weight: 700; letter-spacing: -0.01em; color: var(--strong); opacity: 0; }
-.chip .g { font-size: 22px; }
-#vtag { opacity: 0; }
+#head { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-size: 38px; font-weight: 700; letter-spacing: -0.01em; color: var(--strong); opacity: 0; }
+
 #cap .d { color: var(--dim); font-weight: 600; }
 #divider { position: absolute; top: -8px; bottom: -8px; width: 3px; background: var(--strong); transform: translateX(-1.5px); }
 .corner { position: absolute; top: 8px; font-size: 13px; padding: 2px 8px; color: #fff; }
@@ -69,10 +67,9 @@ body:hover #pause, #pause:focus-visible { opacity: 1; }
   <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">MSG / SEVIRI · 3 km</div></div>
   <div class="el sq" id="noise"><canvas id="noiseCv" width="72" height="72"></canvas><div class="tag" id="noiseTag">noise</div></div>
   <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
-    <span class="g" id="chipG">model</span>
-    <span class="f" id="chipF" style="opacity:0">FDL<small>deterministic</small></span>
-    <span class="c" id="chipC" style="opacity:0">CloudWeaver<small>generative</small></span></div>
-  <div class="el" id="view"><canvas id="gl"></canvas><div class="tag" id="vtag"></div></div>
+    <span class="f" id="chipF">FDL<small>deterministic</small></span>
+    <span class="c" id="chipC" style="opacity:0"><span aria-hidden="true">🧵</span> CloudWeaver<small>generative</small></span></div>
+  <div class="el" id="view"><canvas id="gl"></canvas></div>
   <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed · CloudSat</div></div>
   <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
     <div id="divider" style="display:none"></div>
@@ -103,14 +100,14 @@ const range = (n) => Array.from({ length: n }, (_, i) => i);
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------------------------------------------------------------- the timeline (seconds)
-// 1 a model turns the image into a 3D cloud · 2 many 3D clouds fit the same top view: CloudWeaver's NM members
-// one after the other · 3 the model is a deterministic baseline (FDL): one blurry cloud, the satellite reads it
+// 1 the image, an arrow, a 3D cloud · 2 many 3D clouds fit the same top view: CloudWeaver's NM members
+// one after the other, quickly · 3 a model box comes in: a deterministic baseline (FDL): one blurry cloud, the satellite reads it
 // · 4 FDL becomes CloudWeaver, noise joins: a sharp sample, read the same way; new noise, new clouds: the volume
 // and its curtain change in place (the satellite flew once; the curtain is the same track read in the new cloud)
 // · 5 the two curtains, wiped
 const NS = 4, NM = 10;                                       // redraws read along the track; members shown in 2
-const S = { two: 2.4, many: 6.4, step: 1.0 };
-S.det = S.many + 0.5 + (NM - 1) * S.step + 1.0;
+const S = { two: 2.4, many: 6.4, step: 0.45 };
+S.det = S.many + 0.5 + (NM - 1) * S.step + 1.2;
 S.scanA = [S.det + 2.4, S.det + 6.0]; S.four = S.det + 7.4;
 S.volB = [S.four + 1.8, S.four + 2.5]; S.scanB = [S.four + 2.7, S.four + 5.7];
 const R = (k) => S.four + 5.0 + (k - 1) * 2.7;               // k-th redraw of the noise, k = 1 .. NS-1
@@ -146,14 +143,14 @@ const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800,
   [S.seven, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 390, w: 250, h: 250, o: 0 })]];
 const NOISE = [[S.four + 0.2, F({ x: 500, y: 640, w: 150, h: 150, o: 0 })], [S.four + 1.0, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })],
   [S.seven, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 620, w: 150, h: 150, o: 0 })]];
-const CHIP = [[S.two + 0.6, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })], [S.two + 1.1, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })],
+const CHIP = [[S.det - 0.1, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })], [S.det + 0.5, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })],
   [S.seven, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })]];
 const VIEW = [[S.two + 1.0, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })],
   [S.seven, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })], [S.seven + 0.6, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })]];
-const OBS = [[S.scanA[0] - 0.4, F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
+const OBS = [[S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
   [S.seven, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })],
   [S.eight - 0.6, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })], [S.eight, F({ x: 800, y: 250, w: 1000, h: 170, o: 0 })]];
-const PRED = [[S.scanA[0] - 0.4, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanA[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],
+const PRED = [[S.scanA[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],
   [S.four, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.four + 0.5, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })],
   [S.scanB[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanB[0] + 0.2, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],   // with its scan, not before
   [S.seven, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })],
@@ -321,7 +318,7 @@ const wires = $("wires"), NSV = "http://www.w3.org/2000/svg";
 const mk = (n, a) => { const e = document.createElementNS(NSV, n); for (const k in a) e.setAttribute(k, a[k]); wires.appendChild(e); return e; };
 wires.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>`;
 const wire = () => ({ p: mk("line", { stroke: "#555", "stroke-width": 2, "marker-end": "url(#ah)" }), d: mk("rect", { width: 10, height: 10, fill: "#205ea6" }) });
-const Wi = { in: wire(), nz: wire(), out: wire() };
+const Wi = { in: wire(), nz: wire(), out: wire(), direct: wire() };
 function setWire(w, x1, y1, x2, y2, o, pulse) {
   w.p.setAttribute("x1", x1); w.p.setAttribute("y1", y1); w.p.setAttribute("x2", x2); w.p.setAttribute("y2", y2); w.p.style.opacity = o;
   if (pulse > 0 && pulse < 1 && o > 0.5) { const u = ease(pulse); w.d.setAttribute("x", x1 + (x2 - x1) * u - 5); w.d.setAttribute("y", y1 + (y2 - y1) * u - 5); w.d.style.opacity = 1; }
@@ -336,9 +333,8 @@ function frame(t) {
   const im = place("img", kf(IMG, t)), nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
   place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
   // the chip: FDL, then CloudWeaver
-  const g = ease(ramp(t, S.det, S.det + 0.8)), m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
-  $("chipG").style.opacity = 1 - ramp(g, 0, 0.5);
-  $("chipF").style.opacity = Math.min(ramp(g, 0.5, 1), 1 - ramp(m, 0, 0.5)); $("chipC").style.opacity = ramp(m, 0.5, 1);
+  const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
+  $("chipF").style.opacity = 1 - ramp(m, 0, 0.5); $("chipC").style.opacity = ramp(m, 0.5, 1);
   // noise: a new draw at each redraw (seed k), flickering while it is redrawn
   let seed = 1; for (let k = 1; k < NS; k++) if (t >= R(k)) seed = k + 1;
   const flick = range(NS - 1).some((i) => t >= R(i + 1) && t < R(i + 1) + 0.5);
@@ -348,21 +344,22 @@ function frame(t) {
   // pulses along the wires
   const P1 = (a, b) => (t > a && t < b ? ramp(t, a, b) : -1);
   // the image is encoded once: on a redraw only the noise goes in again
-  const pin = B ? P1(S.four + 1.3, S.four + 2.0) : Math.max(P1(S.two + 1.2, S.two + 1.9), P1(S.det + 0.2, S.det + 0.8));
+  const pin = B ? P1(S.four + 1.3, S.four + 2.0) : P1(S.det + 0.5, S.det + 1.0);
   const pnz = B ? Math.max(pin, ...range(NS - 1).map((i) => P1(R(i + 1), R(i + 1) + 0.5))) : -1;
   const pout = B ? Math.max(P1(S.volB[0] - 0.6, S.volB[0]), ...range(NS - 1).map((i) => P1(R(i + 1) + 0.3, R(i + 1) + 0.8)))
-    : Math.max(P1(S.two + 1.8, S.two + 2.5), ...range(NM - 1).map((i) => P1(MEMB(i + 1) - 0.45, MEMB(i + 1))), P1(S.det + 0.7, S.det + 1.3));
+    : P1(S.det + 0.9, S.det + 1.4);
   // (the redraws' volume crossfade follows the pulse: R(k) + 0.4 .. + 1.2)
   setWire(Wi.in, im.x + im.w / 2 + 14, im.y, ch.x - ch.w / 2 - 12, im.y, Math.min(im.o, ch.o), pin);
   setWire(Wi.nz, ch.x, nz.y - nz.h / 2 - 12, ch.x, ch.y + ch.h / 2 + 12, Math.min(nz.o, ch.o), pnz);   // from under the box
   setWire(Wi.out, ch.x + ch.w / 2 + 14, ch.y, vw.x - vw.w / 2 + 70, ch.y, Math.min(ch.o, vw.o), pout);
+  setWire(Wi.direct, im.x + im.w / 2 + 14, im.y, vw.x - vw.w / 2 + 70, im.y, Math.min(im.o, vw.o, 1 - ch.o), -1);   // steps 1-2: no box yet
 
   // the volume on show
-  let volA = 1, volB = 1, mix = 0, alpha, memb = 1;
+  let volA = 1, volB = 1, mix = 0, alpha;
   if (!B) {
     alpha = ease(ramp(t, S.two + 2.2, S.two + 3.0));
-    for (let i = 1; i < NM; i++) { const a = MEMB(i); if (t >= a) { volA = i; volB = i + 1; mix = ease(ramp(t, a, a + 0.5)); memb = mix > 0.5 ? i + 1 : i; } }
-    if (t >= S.det + 1.0) { volA = NM; volB = 0; mix = ease(ramp(t, S.det + 1.0, S.det + 1.8)); }
+    for (let i = 1; i < NM; i++) { const a = MEMB(i); if (t >= a) { volA = i; volB = i + 1; mix = ease(ramp(t, a, a + 0.2)); } }
+    if (t >= S.det + 1.3) { volA = NM; volB = 0; mix = ease(ramp(t, S.det + 1.3, S.det + 2.1)); }
   }
   else if (t < S.volB[0]) { volA = volB = 0; alpha = 1 - ease(ramp(t, S.four, S.four + 0.6)); }
   else {
@@ -387,7 +384,7 @@ function frame(t) {
     $("predTag").textContent = cwTag ? `CloudWeaver · sample ${sn}` : "FDL";
     $("predTag").style.display = ""; $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = "none";
   } else {                                                    // the comparison: FDL | CloudWeaver, wiped
-    const w = t < S.seven + 1.2 ? 1 : 0.5 + 0.38 * Math.sin((t - S.seven - 1.2) * 1.3);
+    const w = t < S.seven + 1.2 ? 1 : 0.5 + 0.5 * Math.cos((t - S.seven - 1.2) * 1.0);   // from the right border, all FDL, across to the left one
     drawCurt("curtObs", ROW.obs, -1, 1);
     drawCurt("curtPred", ROW.fdl, ROW.cw0, w);
     $("predTag").style.display = "none";
@@ -395,8 +392,6 @@ function frame(t) {
     $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = on ? "" : "none";
     $("divider").style.left = `${w * 100}%`;
   }
-  $("vtag").textContent = `possible 3D cloud ${memb} / ${NM}`;
-  $("vtag").style.opacity = Math.min(ramp(t, S.many + 0.2, S.many + 0.6), 1 - ramp(t, S.det - 0.4, S.det));
   const hd = HEADS.find(([a, b]) => t >= a && t < b);
   if ((hd ? hd[2] : "") !== $("head").textContent) $("head").textContent = hd ? hd[2] : "";
   $("head").style.opacity = hd ? Math.min(ramp(t, hd[0], hd[0] + 0.4), 1 - ramp(t, hd[1] - 0.3, hd[1])) : 0;
