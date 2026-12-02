@@ -37,7 +37,7 @@ p { margin: 0 0 14px; }
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
 .title { position: absolute; left: 0; bottom: 0; width: max-content; max-width: 58%; padding: 22px 26px; pointer-events: none; }
-.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: #fff; position: relative; padding: 0.08em 0; }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: #000; position: relative; padding: 0.08em 0; }
 .title h1 svg { display: block; overflow: visible; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .title .sub { display: inline-block; margin-top: 10px; padding: 3px 10px; background: #fff; border: 1px solid var(--line); font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 40em; }
@@ -333,7 +333,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       margin: `${-PAD / 1000}em 0 ${-PAD / 1000}em ${(bx0 - PAD) / 1000}em` });
     mask.id = "cwTitleMask"; mk.setAttribute("fill", "#fff"); mk.setAttribute("stroke", "#000"); mk.setAttribute("stroke-linejoin", "round");
     mask.appendChild(mk); svg.appendChild(mask);
-    ink.setAttribute("fill", "#fff");
+    ink.setAttribute("fill", "#000");
     ink.setAttribute("mask", "url(#cwTitleMask)"); svg.appendChild(ink);
     // normals pointing away from the ink: on the first (outer) contour they must point away from its centre
     const N = C.map((c) => c.map((p, i) => { const a = c[(i - 1 + c.length) % c.length], b = c[(i + 1) % c.length];
@@ -362,8 +362,20 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     }
     addEventListener("pointermove", (e) => stirAt(e.clientX, e.clientY, performance.now()), { passive: true });
     const hv = document.querySelector(".heroview");
+    // tell the hero viewer where the title sits, so its scene stays clear of it
+    const avoid = () => {
+      if (!hv || !hv.contentWindow) return;
+      const r = hv.getBoundingClientRect(), a = document.querySelector(".title").getBoundingClientRect(), b = svg.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const box = [Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)];
+      hv.contentWindow.postMessage({ cw: "avoid", r: [(box[0] - r.left) / r.width, (box[1] - r.top) / r.height,
+        (box[2] - r.left) / r.width, (box[3] - r.top) / r.height] }, "*");
+    };
+    avoid(); addEventListener("resize", avoid); if (hv) hv.addEventListener("load", avoid);
+    if (document.fonts) document.fonts.ready.then(avoid);
     addEventListener("message", (e) => {
       const d = e.data;
+      if (hv && e.source === hv.contentWindow && d && d.cw === "hello") { avoid(); return; }
       if (!hv || e.source !== hv.contentWindow || !d || d.cw !== "ptr") return;
       const r = hv.getBoundingClientRect();
       if (d.leave) prev = null; else stirAt(r.left + d.x, r.top + d.y, performance.now());
