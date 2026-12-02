@@ -32,8 +32,7 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .el { position: absolute; opacity: 0; will-change: transform, opacity; }
 .el > img, .el > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sq img, .sq canvas { image-rendering: pixelated; }
-#img > img { transform: scaleY(0.6) scale(0.76) rotate(24deg); transform-origin: 50% 50%; }   /* the top view lies flat: an orthographic view, turned and foreshortened */
-#img > .tag { top: calc(80% + 6px); }
+#img > img { transform-origin: 50% 50%; }   /* turned into an isometric diamond by frame() */
 .tag { position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); white-space: nowrap;
   font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); }
 .tag.up { top: auto; bottom: calc(100% + 10px); left: 0; transform: none; }
@@ -336,7 +335,13 @@ const place = (id, k) => { const e = $(id); e.style.transform = `translate(${k.x
 let capKey = "", lastSeed = -1;
 function frame(t) {
   const B = t >= S.four;
-  const im = place("img", kf(IMG, t)), nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
+  const im = place("img", kf(IMG, t));
+  {                                                       // the top view turns from facing us to lying flat (isometric)
+    const k = ease(ramp(t, 1.0, 2.0)), y = k * Math.PI / 4, fit = 1 / (Math.cos(y) + Math.sin(y)), q = 1 - 0.5 * k;
+    $("topImg").style.transform = `scaleY(${q}) scale(${fit}) rotate(${y}rad)`;
+    $("img").querySelector(".tag").style.top = `calc(${50 + 50 * q}% + 8px)`;
+  }
+  const nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
   place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
   // the chip: FDL, then CloudWeaver
   const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));

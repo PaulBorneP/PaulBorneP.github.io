@@ -151,8 +151,7 @@ function drawState(id, k, src = TRAJ) {
 }
 
 // ---------------------------------------------------------------- layout (stage px)
-const IMG = { x: 430, y: 335, s: 230 }, COND = { x: 725, y: 335 }, FEAT = { x: 1040, y: 335, s: 230 };
-const SLAB = 16;                                                // the feature slab's thickness (its 80 channels)
+const IMG = { x: 430, y: 335, s: 210 }, COND = { x: 725, y: 335 }, FEAT = { x: 1040, y: 335, s: 210 };
 const K = 33, TOKY = 550, CUBE = 11, GAP = 2.2;                   // tokens: one per 8 along-track pixels, drawn
 const tokIdx = range(K).map((k) => Math.round(k * (A - 1) / (K - 1)));
 const tokX = (k, cx) => cx - (K * (CUBE + GAP)) / 2 + k * (CUBE + GAP) + CUBE / 2;
@@ -165,16 +164,17 @@ const BGAP = 36, BX0 = 800 - (BLOCKS.reduce((s, b) => s + b[0], 0) + BGAP * (BLO
 const blockX = (i) => BX0 + BLOCKS.slice(0, i).reduce((s, b) => s + b[0] + BGAP, 0) + BLOCKS[i][0] / 2;
 const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 20, ch: 15 };
 
-// the top view and the feature map lie flat, seen at an angle: image (u, v) in [0, 1]^2 -> the stage, an oblique
-// projection (rows squashed by FLAT_C, the far edge shifted right by FLAT_K), centred on f.x, f.y
-const FLAT_C = 0.6, YAW = 0.42, CY = Math.cos(YAW), SY = Math.sin(YAW);
-const flat = (f, u, v) => { const px = (u - 0.5) * f.s, py = (v - 0.5) * f.s; return [f.x + CY * px - SY * py, f.y + FLAT_C * (SY * px + CY * py)]; };
-const FLAT_HW = (CY + SY) / 2, FLAT_HH = FLAT_C * (CY + SY) / 2;   // half width, half height of the drawn map, per unit side
+// the top view and the feature map lie flat, in isometric view: turned 45 degrees in their plane, rows halved.
+// k = 0 is the map facing the viewer, k = 1 the isometric diamond (the top view turns from one to the other)
+const turn = (k) => { const y = k * Math.PI / 4; return { c: Math.cos(y), s: Math.sin(y), q: 1 - 0.5 * k }; };
+const flat = (f, u, v, k = 1) => { const { c, s: sn, q } = turn(k), px = (u - 0.5) * f.s, py = (v - 0.5) * f.s; return [f.x + c * px - sn * py, f.y + q * (sn * px + c * py)]; };
+const halfH = (f, k = 1) => { const { c, s: sn, q } = turn(k); return f.s * q * (c + sn) / 2; };
+const halfW = (f, k = 1) => { const { c, s: sn } = turn(k); return f.s * (c + sn) / 2; };
 const trackPt = (i, f) => flat(f, (M.xs[i] + 0.5) / M.grid, (M.ys[i] + 0.5) / M.grid);
-function placeFlat(id, f, a) {                                  // an s x s element, mapped by the same projection
-  const e = $(id), [x0, y0] = flat(f, 0, 0);
+function placeFlat(id, f, a, k = 1) {                          // an s x s element, mapped by the same projection
+  const e = $(id), [x0, y0] = flat(f, 0, 0, k), { c, s: sn, q } = turn(k);
   e.style.transformOrigin = "0 0"; e.style.width = e.style.height = `${f.s}px`; e.style.opacity = a;
-  e.style.transform = `matrix(${CY}, ${FLAT_C * SY}, ${-SY}, ${FLAT_C * CY}, ${x0}, ${y0})`;
+  e.style.transform = `matrix(${c}, ${q * sn}, ${-sn}, ${q * c}, ${x0}, ${y0})`;
 }
 const featCol = (i) => { const o = 4 * (M.ys[i] * FPX.w + M.xs[i]); return [FPX.px[o], FPX.px[o + 1], FPX.px[o + 2]]; };
 const ropeCol = (k, a = 1) => `hsla(${262 + 24 * Math.sin(k * 0.5)}, 55%, ${55 + 14 * Math.cos(k * 0.5)}%, ${a})`;
@@ -249,26 +249,26 @@ function frame(t) {
 
   // I -> phi_cond -> F
   const aI = ease(ramp(t, ...T.img)) * condA, aC = ease(ramp(t, ...T.cond)) * condA, aF = ease(ramp(t, ...T.feat)) * condA;
-  placeFlat("img", im, aI); label("lImg", im.x, im.y - im.s * FLAT_HH - 24, aI, "center");
+  const kI = ease(ramp(t, 0.9, 1.9));                           // the top view turns from facing us to lying flat
+  placeFlat("img", im, aI, kI); label("lImg", im.x, im.y - halfH(im, kI) - 24, aI, "center");
   box(cd.x, cd.y, 150, 80, aC); label("lCond", cd.x, cd.y, aC, "center");
   arrow(im.x + im.s / 2 + 12, im.y, cd.x - 87, cd.y, COL.wire, aC);
   arrow(cd.x + 87, cd.y, ft.x - ft.s / 2 - 16, ft.y, COL.wire, aF);
   pulse(im.x + im.s / 2 + 12, im.y, cd.x - 70, cd.y, ramp(t, T.cond[0] + 0.2, T.cond[1] + 0.2), COL.acc);
   pulse(cd.x + 70, cd.y, ft.x - ft.s / 2 - 16, ft.y, ramp(t, T.feat[0], T.feat[0] + 0.5), COL.acc);
-  // F as a flat slab: its 80 channels as a thickness under the map (front face, right face)
+  // F as a stack of thin sheets (its 80 channels), stacked up from the bottom while it appears
   if (aF > 0) {
-    const d = SLAB * 1.6 * ease(ramp(t, T.feat[0] + 0.2, T.feat[1]));
-    // the two edges facing the viewer: from the lowest corner to its neighbours
-    const P = [flat(ft, 0, 0), flat(ft, 1, 0), flat(ft, 1, 1), flat(ft, 0, 1)], lo = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0);
-    const [ax, ay] = P[(lo + 3) % 4], [bx, by] = P[lo], [cx, cy] = P[(lo + 1) % 4];
-    g.globalAlpha = aF;
-    g.fillStyle = "#6a6a6a"; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by + d); g.lineTo(ax, ay + d); g.fill();
-    g.fillStyle = "#3a3a3a"; g.beginPath(); g.moveTo(bx, by); g.lineTo(cx, cy); g.lineTo(cx, cy + d); g.lineTo(bx, by + d); g.fill();
-    g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 1;
-    for (let k = 1; k < 4; k++) { const o = d * k / 4; g.beginPath(); g.moveTo(ax, ay + o); g.lineTo(bx, by + o); g.lineTo(cx, cy + o); g.stroke(); }
-    g.globalAlpha = 1;
+    const NSH = 9, GAPY = 5, [x0, y0] = flat(ft, 0, 0), { c, s: sn, q } = turn(1);
+    for (let i = 0; i < NSH; i++) {
+      const a = aF * ease(ramp(t, T.feat[0] + i * 0.06, T.feat[0] + i * 0.06 + 0.3)), dy = (NSH - 1 - i) * GAPY;
+      if (a <= 0) continue;
+      g.save(); g.globalAlpha = a; g.transform(c, q * sn, -sn, q * c, x0, y0 + dy); g.imageSmoothingEnabled = true;
+      g.drawImage(featI, 0, 0, ft.s, ft.s);
+      if (i < NSH - 1) { g.fillStyle = `rgba(0,0,0,${0.08 + 0.04 * (NSH - 1 - i)})`; g.fillRect(0, 0, ft.s, ft.s); }
+      g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1.2; g.strokeRect(0, 0, ft.s, ft.s); g.restore();
+    }
   }
-  placeFlat("feat", ft, aF); label("lFeat", ft.x, ft.y - ft.s * FLAT_HH - 24, aF, "center");
+  $("feat").style.opacity = 0; label("lFeat", ft.x, ft.y - halfH(ft) - 24, aF, "center");
 
   // CloudSat over F, marking the mask
   const u = -0.15 + 1.3 * ramp(t, ...T.sat), drawn = t < T.sat[0] ? 0 : clamp(u);
@@ -278,7 +278,7 @@ function frame(t) {
     for (let i = 0; i <= Math.round(drawn * (A - 1)); i++) { const [x, y] = trackPt(i, ft); i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke(); g.globalAlpha = 1;
   }
-  label("lMask", ft.x + ft.s * FLAT_HW + 14, ft.y + ft.s * FLAT_HH - 10, ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
+  label("lMask", ft.x + halfW(ft) + 14, ft.y + halfH(ft) * 0.4, ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
   const satOn = t > T.sat[0] - 0.3 && t < T.sat[1] + 0.3;
   if (sat) sat.visible = satOn;
   {
@@ -291,7 +291,7 @@ function frame(t) {
       const fa = Math.min(ramp(t, T.sat[0] - 0.3, T.sat[0]), 1 - ramp(t, T.sat[1], T.sat[1] + 0.3)) * condA * (u >= 0 && u <= 1 ? 1 : 0.3);
       g.globalAlpha = 0.28 * fa; g.fillStyle = "#f0453a"; g.beginPath(); g.moveTo(x - 2, y - SAT_UP + 18); g.lineTo(x + 2, y - SAT_UP + 18); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.fill();
       g.globalAlpha = 0.9 * fa; g.strokeStyle = "#f0453a"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - SAT_UP + 18); g.lineTo(x, y); g.stroke();
-      g.beginPath(); g.ellipse(x, y, 9, 9 * FLAT_C, 0, 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
+      g.beginPath(); g.ellipse(x, y, 9, 4.5, 0, 0, 2 * Math.PI); g.stroke(); g.globalAlpha = 1;
     }
   }
 
