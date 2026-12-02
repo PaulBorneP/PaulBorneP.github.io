@@ -249,7 +249,7 @@ function frame(t) {
 
   // I -> phi_cond -> F
   const aI = ease(ramp(t, ...T.img)) * condA, aC = ease(ramp(t, ...T.cond)) * condA, aF = ease(ramp(t, ...T.feat)) * condA;
-  const kI = ease(ramp(t, 0.9, 1.9));                           // the top view turns from facing us to lying flat
+  const kI = 0;                                                 // the input top view faces us; only the features lie flat
   placeFlat("img", im, aI, kI); label("lImg", im.x, im.y - halfH(im, kI) - 24, aI, "center");
   box(cd.x, cd.y, 150, 80, aC); label("lCond", cd.x, cd.y, aC, "center");
   arrow(im.x + im.s / 2 + 12, im.y, cd.x - 87, cd.y, COL.wire, aC);

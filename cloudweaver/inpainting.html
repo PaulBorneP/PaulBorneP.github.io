@@ -50,7 +50,6 @@ body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
   <div class="lbl" id="lNet">U-Net</div>
   <div class="lbl" id="lOut">predicted clean curtain <span class="d">· given columns kept</span></div>
   <div class="lbl p" id="lStep"></div>
-  <div class="lbl" id="lInf">at inference <span class="d">· earlier curtains cross the new one</span></div>
   <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
@@ -69,17 +68,15 @@ const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // 1 a training curtain · 2 half of the time some columns are given: their fraction p is drawn from a truncated
 // exponential (a few draws, then this one's) · 3 that many columns, picked at random · 4 they are copied into the
 // noise, a mask channel flags them · 5 the U-Net generates the rest in N steps, the given columns unchanged
-// · 6 at inference the given columns are where earlier curtains cross the new one
 const T = { gt: [0.2, 0.8], dist: [1.6, 2.2], draw: [2.6, 5.0], pick: [5.8, 8.6], copy: [9.4, 10.8], mask: [11.0, 11.5],
   net: [12.1, 12.7], steps: 13.2, stepDur: 0.5 };
-T.stepsEnd = T.steps + 10 * T.stepDur; T.inf = [T.stepsEnd + 0.8, T.stepsEnd + 1.6]; T.end = T.inf[1] + 3.2;
+T.stepsEnd = T.steps + 10 * T.stepDur; T.end = T.stepsEnd + 3.0;
 const CAPS = [
   [0.2, T.dist[0], `A <b>training curtain</b>, as CloudSat observed it`],
   [T.dist[0], T.pick[0], `For half of the training curtains, a <b>fraction p</b> of the columns is given (20 % on average)`],
   [T.pick[0], T.copy[0], `Here p = 0.20: <b>52 of the 262 columns</b>, picked at random`],
   [T.copy[0], T.net[0], `They are copied into the noise; a <b>mask channel</b> tells the U-Net which columns are given`],
-  [T.net[0], T.inf[0], `The U-Net <b>generates the rest</b> in N steps; the given columns never change`],
-  [T.inf[0], T.end + 1, `At inference, the given columns are <b>where earlier curtains cross</b> the new one`],
+  [T.net[0], T.end + 1, `The U-Net <b>generates the rest</b> in N steps; the given columns never change`],
 ];
 
 // ---------------------------------------------------------------- data
@@ -170,8 +167,8 @@ function frame(t) {
   const aGT = ease(ramp(t, ...T.gt));
   curtain(GT, curtOf("gt", TGT, 0), aGT); label("lGT", GT.x - GT.w / 2, GT.y - GT.h / 2 - 22, aGT);
 
-  // 2 the fraction p, drawn from its density; the chart gives way to the inference sketch at the end
-  const aCh = ease(ramp(t, ...T.dist)) * (1 - ease(ramp(t, T.inf[0] - 0.6, T.inf[0])));
+  // 2 the fraction p, drawn from its density
+  const aCh = ease(ramp(t, ...T.dist));
   if (aCh > 0) {
     const { x, y, w, h } = CH, px = (p) => x + p * w, py = (d) => y + h - d * (h - 12);
     g.globalAlpha = aCh;
@@ -253,27 +250,6 @@ function frame(t) {
   const aO = ease(ramp(t, T.steps + 0.1, T.steps + 0.4));
   if (aO > 0) { curtain(OUT, curtOf("out", INX, Math.max(0, ks)), aO); given(OUT, aO); }
   label("lOut", OUT.x, OUT.y - OUT.h / 2 - 22, aO, "center");
-
-  // 6 at inference: earlier curtains (grey) cross the new one (red); the crossings are its given columns
-  const aI = ease(ramp(t, ...T.inf));
-  if (aI > 0) {
-    const S = { x: 240, y: 200, s: 200 }, x0 = S.x - S.s / 2, y0 = S.y - S.s / 2;
-    g.globalAlpha = aI; g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.strokeRect(x0, y0, S.s, S.s);
-    const old = [[0.05, 0.2, 0.95, 0.75], [0.3, 0.02, 0.62, 0.98], [0.02, 0.85, 0.9, 0.08], [0.78, 0.02, 0.88, 0.98], [0.02, 0.45, 0.98, 0.4]];
-    const nw = [0.12, 0.98, 0.7, 0.02];
-    g.strokeStyle = COL.dim; g.lineWidth = 2;
-    for (const [a, b, c, d] of old) { g.beginPath(); g.moveTo(x0 + a * S.s, y0 + b * S.s); g.lineTo(x0 + c * S.s, y0 + d * S.s); g.stroke(); }
-    g.strokeStyle = "#f0453a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0 + nw[0] * S.s, y0 + nw[1] * S.s); g.lineTo(x0 + nw[2] * S.s, y0 + nw[3] * S.s); g.stroke();
-    g.fillStyle = COL.acc;
-    for (const [a, b, c, d] of old) {                            // the crossings
-      const [p, q, r, s] = nw, den = (c - a) * (s - q) - (d - b) * (r - p);
-      if (Math.abs(den) < 1e-9) continue;
-      const u = ((p - a) * (s - q) - (q - b) * (r - p)) / den, v = ((p - a) * (d - b) - (q - b) * (c - a)) / den;
-      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { g.beginPath(); g.arc(x0 + (a + u * (c - a)) * S.s, y0 + (b + u * (d - b)) * S.s, 6, 0, 2 * Math.PI); g.fill(); }
-    }
-    g.globalAlpha = 1;
-    label("lInf", x0, y0 + S.s + 24, aI);
-  } else label("lInf", 0, 0, 0);
 
   // caption
   const cap = CAPS.find(([a, b]) => t >= a && t < b);
