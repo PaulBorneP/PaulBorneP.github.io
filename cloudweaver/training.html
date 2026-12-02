@@ -17,6 +17,17 @@
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
   window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
 </script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script>
+// the paper's symbols in LaTeX (KaTeX): every <span class="m" data-k> is typeset when it appears (its text is the fallback)
+{ const K = { I: "\\mathcal{I}", F: "\\mathcal{F}", M: "\\mathcal{M}", C: "\\mathcal{C}", C0: "\\mathcal{C}_0", Ct: "\\mathcal{C}_t", Cn: "\\mathcal{C}_n", N: "N",
+    Rn: "\\mathcal{R}_n", TM: "\\mathcal{T}_{\\mathcal{M}}", pcond: "\\phi^{\\mathrm{cond}}", pflow: "\\phi^{\\mathrm{flow}}", pflowCt: "\\phi^{\\mathrm{flow}}(\\mathcal{C}_t)" };
+  const run = (r) => { if (!window.katex || !r || !r.querySelectorAll) return;
+    for (const e of r.querySelectorAll(".m[data-k]:not([data-done])")) { e.dataset.done = "1"; katex.render(K[e.dataset.k] || e.dataset.k, e, { throwOnError: false }); } };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) run(n.parentNode || n); }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("DOMContentLoaded", () => run(document)); }
+</script>
 <style>
 :root {
   --bg: #fff; --ink: #111; --strong: #000; --dim: #6b6b6b; --tagbg: #ececec; --wire: #555; --acc: #205ea6; --lit: rgba(32, 94, 166, 0.22);
@@ -49,6 +60,7 @@ body.portrait #head { position: fixed; left: 12px; right: 12px; top: calc(100vw 
 body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; font-size: 15px; line-height: 1.35; }
 body.portrait .lbl, body.portrait .tag { font-size: 26px; }
 body.portrait .lbl.p { font-size: 30px; }
+.m .katex { font-size: 1.1em; }
 </style>
 </head>
 <body>
@@ -61,17 +73,17 @@ body.portrait .lbl.p { font-size: 30px; }
   <canvas id="cv" width="1600" height="900"></canvas>
   <canvas id="gl"></canvas>
   <svg id="front"></svg>
-  <div class="lbl" id="lImg">top view <span class="m">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
-  <div class="lbl p" id="lCond">encoder <span class="m">φ<sup>cond</sup></span></div>
-  <div class="lbl" id="lFeat">features <span class="m">ℱ</span> <span class="d">· 256 × 256 × 80</span></div>
-  <div class="lbl" id="lMask">CloudSat track <span class="m">ℳ</span></div>
-  <div class="lbl" id="lTok">tokens <span class="m">𝒯<sub>ℳ</sub></span> <span class="d">· one per along-track pixel</span></div>
+  <div class="lbl" id="lImg">top view <span class="m" data-k="I">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
+  <div class="lbl p" id="lCond">encoder <span class="m" data-k="pcond">φ<sup>cond</sup></span></div>
+  <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· 256 × 256 × 80</span></div>
+  <div class="lbl" id="lMask">CloudSat track <span class="m" data-k="M">ℳ</span></div>
+  <div class="lbl" id="lTok">tokens <span class="m" data-k="TM">𝒯<sub>ℳ</sub></span> <span class="d">· one per along-track pixel</span></div>
   <div class="lbl" id="lRope"><span class="sw" style="background:#8a63d2"></span>+ position along the track <span class="d">(RoPE)</span></div>
-  <div class="lbl" id="lC0">noise <span class="m">𝒞<sub>0</sub></span></div>
-  <div class="lbl" id="lFlow">U-Net <span class="m">φ<sup>flow</sup></span></div>
-  <div class="lbl" id="lC1">predicted clean curtain <span class="m">φ<sup>flow</sup>(𝒞<sub>t</sub>)</span></div>
+  <div class="lbl" id="lC0">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span></div>
+  <div class="lbl" id="lFlow">U-Net <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
+  <div class="lbl" id="lC1">predicted clean curtain <span class="m" data-k="pflowCt">φ<sup>flow</sup>(𝒞<sub>t</sub>)</span></div>
   <div class="lbl p" id="lStep"></div>
-  <div class="lbl p" id="lN">× <span class="m">N</span></div>
+  <div class="lbl p" id="lN">× <span class="m" data-k="N">N</span></div>
   <div class="lbl" id="lLat">U-Net features <span class="d">· height × along-track</span></div>
   <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ the same position along the track <span class="d">on each column</span></div>
   <div class="lbl" id="lX">cross-attention <span class="d">· all tokens → each block</span></div>
@@ -351,7 +363,7 @@ function frame(t) {
   place("c1", C1.x, DEC_Y, C1.w, C1.h, curOut >= 0 ? aC1 : 0); frameRect(C1.x, DEC_Y, C1.w, C1.h, COL.ink, aC1);
   label("lC1", C1.x, DEC_Y - C1.h / 2 - 20, aC1, "center");
   label("lStep", C0.x, DEC_Y + C0.h / 2 + 22, aC0 * (t >= T.steps && t < T.stepsEnd + 0.6 ? 1 : 0), "center");
-  if (t >= T.steps) $("lStep").innerHTML = `<span class="m">𝒞<sub>t</sub></span> <span class="d">· t = ${(Math.min(curIn, NSTEP) / NSTEP).toFixed(1)}</span>`;
+  if (t >= T.steps) $("lStep").innerHTML = `<span class="m" data-k="Ct">𝒞<sub>t</sub></span> <span class="d">· t = ${(Math.min(curIn, NSTEP) / NSTEP).toFixed(1)}</span>`;
   // the blocks
   BLOCKS.forEach(([w, h], i) => {
     let a = blockA(i), x = blockX(i), y = DEC_Y, ww = w, hh = h;

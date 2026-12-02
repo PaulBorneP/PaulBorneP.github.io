@@ -18,6 +18,17 @@
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
   window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
 </script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script>
+// the paper's symbols in LaTeX (KaTeX): every <span class="m" data-k> is typeset when it appears (its text is the fallback)
+{ const K = { I: "\\mathcal{I}", F: "\\mathcal{F}", M: "\\mathcal{M}", C: "\\mathcal{C}", C0: "\\mathcal{C}_0", Ct: "\\mathcal{C}_t", Cn: "\\mathcal{C}_n", N: "N",
+    Rn: "\\mathcal{R}_n", TM: "\\mathcal{T}_{\\mathcal{M}}", pcond: "\\phi^{\\mathrm{cond}}", pflow: "\\phi^{\\mathrm{flow}}", pflowCt: "\\phi^{\\mathrm{flow}}(\\mathcal{C}_t)" };
+  const run = (r) => { if (!window.katex || !r || !r.querySelectorAll) return;
+    for (const e of r.querySelectorAll(".m[data-k]:not([data-done])")) { e.dataset.done = "1"; katex.render(K[e.dataset.k] || e.dataset.k, e, { throwOnError: false }); } };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) run(n.parentNode || n); }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("DOMContentLoaded", () => run(document)); }
+</script>
 <style>
 :root {
   --bg: #fff; --ink: #111; --strong: #000; --dim: #6b6b6b; --tagbg: #ececec; --wire: #555; --acc: #205ea6;
@@ -50,6 +61,7 @@ body.portrait #head { position: fixed; left: 12px; right: 12px; top: calc(100vw 
 body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; font-size: 15px; line-height: 1.35; }
 body.portrait .lbl, body.portrait .tag { font-size: 26px; }
 body.portrait .lbl.p { font-size: 30px; }
+.m .katex { font-size: 1.1em; }
 </style>
 </head>
 <body>
@@ -57,13 +69,13 @@ body.portrait .lbl.p { font-size: 30px; }
   <div class="el" id="img"><img id="topImg" alt="Top-view satellite image"></div>
   <canvas id="cv" width="1600" height="900"></canvas>
   <canvas id="gl"></canvas>
-  <div class="lbl" id="lImg">top view <span class="m">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
-  <div class="lbl p" id="lEnc">encoder <span class="m">φ<sup>cond</sup></span></div>
-  <div class="lbl" id="lFeat">features <span class="m">ℱ</span> <span class="d">· once per image</span></div>
-  <div class="lbl p" id="lNet">U-Net <span class="m">φ<sup>flow</sup></span></div>
+  <div class="lbl" id="lImg">top view <span class="m" data-k="I">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
+  <div class="lbl p" id="lEnc">encoder <span class="m" data-k="pcond">φ<sup>cond</sup></span></div>
+  <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· once per image</span></div>
+  <div class="lbl p" id="lNet">U-Net <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
   <div class="lbl" id="lCount"></div>
   <div class="lbl" id="lNN">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
-  <div class="lbl" id="lGiven">given columns <span class="m">ℛ<sub>n</sub></span> <span class="d">· where earlier curtains cross</span></div>
+  <div class="lbl" id="lGiven">given columns <span class="m" data-k="Rn">ℛ<sub>n</sub></span> <span class="d">· where earlier curtains cross</span></div>
   <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
@@ -330,7 +342,7 @@ function frame(t) {
   let anyX = 0;
   XMARK.forEach((ms, j) => ms.forEach((l) => { const a = j === k ? ease(ramp(ts, 0.5, 0.9)) * (1 - ease(ramp(ts, T.slot - 0.4, T.slot))) : 0; l.material.opacity = a; l.visible = a > 0.003; anyX = Math.max(anyX, a); }));
   label("lGiven", 820, 90, anyX);
-  $("lCount").innerHTML = `curtain <span class="m">𝒞<sub>n</sub></span>, n = ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
+  $("lCount").innerHTML = `curtain <span class="m" data-k="Cn">𝒞<sub>n</sub></span>, n = ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
   label("lCount", 1420, 90, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - nn), "left");
   const blocky = t < T.render[0] + 0.4;
   if (volTex.userData.blocky !== blocky) { volTex.userData.blocky = blocky; volTex.minFilter = volTex.magFilter = blocky ? THREE.NearestFilter : THREE.LinearFilter; volTex.needsUpdate = true; }
