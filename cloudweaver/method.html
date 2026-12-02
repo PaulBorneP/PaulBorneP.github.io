@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver · method</title>
+<!-- The method animation of the project page (index.html#method, embedded as an iframe), played like a video
+     on a fixed 1600 x 900 stage scaled to fit. One FDL test scene (row 7408, Fig. 5's), real model outputs:
+     FDL's 3D prediction (the deterministic baseline) and four CloudWeaver 3D samples, each read back along the
+     CloudSat track. Data: knitflow's exploration/flow_matching/chords/site_method_anim_data.py -> data/method/. -->
+<style>
+:root {
+  --bg: #fff; --ink: #111; --dim: #6b6b6b; --tagbg: #ececec;
+  --fdl: #6b7682; --cw: #205ea6; --obs: #3f7d57; --track: #f0453a;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing: antialiased; cursor: pointer; user-select: none; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 50% 50%; }
+.el { position: absolute; opacity: 0; will-change: transform, opacity; }
+.el > img, .el > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sq img, .sq canvas { image-rendering: pixelated; }
+.tag { position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); white-space: nowrap;
+  font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); }
+.tag.up { top: auto; bottom: calc(100% + 10px); left: 0; transform: none; }
+.tag.obs { background: var(--obs); } .tag.fdl { background: var(--fdl); } .tag.cw { background: var(--cw); }
+.tag.obs, .tag.fdl, .tag.cw { color: #fff; }
+.curt canvas { image-rendering: pixelated; }
+#curtObs, #curtPred { background: #f2f2f2; }
+.chip { display: grid; place-items: center; color: #fff; text-align: center; }
+.chip .bg { position: absolute; inset: 0; }
+.chip span { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); line-height: 1.15; }
+.chip .f { font-size: 21px; } .chip .f small { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-top: 3px; }
+.chip .c { font-size: 24px; } .chip .c small { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-top: 4px; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+#wires { position: absolute; inset: 0; width: 1600px; height: 900px; overflow: visible; pointer-events: none; }
+#cap { position: absolute; left: 0; right: 0; top: 806px; text-align: center; font-size: 27px; color: var(--ink); }
+#cap b { font-weight: 700; color: #000; }
+#cap .d { color: var(--dim); font-weight: 600; }
+#divider { position: absolute; top: -8px; bottom: -8px; width: 3px; background: #000; transform: translateX(-1.5px); }
+.corner { position: absolute; top: 8px; font-size: 13px; padding: 2px 8px; color: #fff; }
+#pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #ccc;
+  background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
+body:hover #pause, #pause:focus-visible { opacity: 1; }
+#pause svg { width: 12px; height: 12px; }
+#pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="wires" aria-hidden="true"></svg>
+  <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">MSG / SEVIRI · 3 km</div></div>
+  <div class="el sq" id="noise"><canvas id="noiseCv" width="72" height="72"></canvas><div class="tag" id="noiseTag">noise</div></div>
+  <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
+    <span class="f" id="chipF">FDL<small>deterministic</small></span>
+    <span class="c" id="chipC" style="opacity:0">CloudWeaver<small>generative</small></span></div>
+  <div class="el" id="view"><canvas id="gl"></canvas></div>
+  <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed · CloudSat</div></div>
+  <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
+    <div id="divider" style="display:none"></div>
+    <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">FDL</div>
+    <div class="corner" id="cornerR" style="right:8px;background:var(--cw);display:none">CloudWeaver</div></div>
+  <div id="cap"></div>
+</div>
+<button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+
+const $ = (id) => document.getElementById(id);
+const DATA = "data/method/";
+// a standalone copy (all files inlined) defines window.CW_FILES: path -> data URL
+const U = (p) => (window.CW_FILES || {})[p] || p;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (u) => u * u * (3 - 2 * u);
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------------------------------------------------------------- the timeline (seconds)
+// 1 the image · 2 FDL predicts a 3D cloud · 3 the satellite reads it: blurry · 4 FDL becomes CloudWeaver, noise
+// joins · 5 a sharp sample, read the same way · 6 new noise, new clouds: the volume and its curtain change in place
+// (the satellite flew once; the curtain is the same track read in the new cloud) · 7 the two curtains, wiped
+const NS = 4;
+const R = (k) => 15.4 + (k - 1) * 2.7;                         // k-th redraw of the noise, k = 1 .. NS-1
+const S = { two: 2.4, scanA: [5.6, 9.2], four: 10.4, volB: [12.2, 12.9], scanB: [13.1, 16.1] };
+S.seven = R(NS - 1) + 3.0; S.eight = S.seven + 6.5; S.end = S.eight + 0.6;
+// the satellite flies once, over FDL's cloud, drawing the track's curtain as it goes. CloudWeaver's samples are
+// then read along that same curtain, fast and without it (the same overpass, read in each new cloud)
+const SCANS_B = [{ ab: [S.scanB[0], S.scanB[0] + 1.0], sat: false }, ...range(NS - 1).map((i) => ({ ab: [R(i + 1) + 1.2, R(i + 1) + 2.0], sat: false }))];
+
+const CAPS = [
+  [0.4, S.two, `one satellite image, seen from above`],
+  [S.two + 0.3, S.scanA[0], `a <b>deterministic</b> baseline predicts one 3D cloud`],
+  [S.scanA[0], S.four, `read along the satellite track: <b>accurate on average, but blurry</b>`],
+  [S.four + 0.3, S.scanB[0], `<b>CloudWeaver</b> also takes noise`],
+  [S.scanB[0], R(1), `and <b>samples</b> a sharp 3D cloud`],
+  [R(1), S.seven, `new noise, <b>another plausible cloud</b> for the same image`],
+  [S.seven + 0.6, S.eight, `similar error, <b>far more realistic</b> structure <span class="d">· KID 5–8× lower</span>`],
+];
+
+// keyframes: [time, {x, y, w, h, o}] in stage pixels (x, y: centre), eased between
+function kf(list, t) {
+  if (t <= list[0][0]) return list[0][1];
+  for (let i = 1; i < list.length; i++) {
+    const [t1, b] = list[i], [t0, a] = list[i - 1];
+    if (t <= t1) { const u = ease(ramp(t, t0, t1)); const o = {}; for (const k in b) o[k] = a[k] + (b[k] - a[k]) * u; return o; }
+  }
+  return list[list.length - 1][1];
+}
+const F = (o) => ({ x: 0, y: 0, w: 0, h: 0, o: 0, ...o });
+const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })],
+  [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })],
+  [S.four, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })], [S.four + 0.9, F({ x: 230, y: 270, w: 210, h: 210, o: 1 })],
+  [S.seven, F({ x: 230, y: 270, w: 210, h: 210, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 270, w: 210, h: 210, o: 0 })]];
+const NOISE = [[S.four + 0.2, F({ x: 230, y: 560, w: 210, h: 210, o: 0 })], [S.four + 1.0, F({ x: 230, y: 540, w: 210, h: 210, o: 1 })],
+  [S.seven, F({ x: 230, y: 540, w: 210, h: 210, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 540, w: 210, h: 210, o: 0 })]];
+const CHIP = [[S.two + 0.6, F({ x: 500, y: 390, w: 150, h: 66, o: 0 })], [S.two + 1.1, F({ x: 500, y: 390, w: 150, h: 66, o: 1 })],
+  [S.four + 0.1, F({ x: 500, y: 390, w: 150, h: 66, o: 1 })], [S.four + 1.0, F({ x: 505, y: 405, w: 190, h: 350, o: 1 })],
+  [S.seven, F({ x: 505, y: 405, w: 190, h: 350, o: 1 })], [S.seven + 0.6, F({ x: 505, y: 405, w: 190, h: 350, o: 0 })]];
+const VIEW = [[S.two + 1.0, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })],
+  [S.seven, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })], [S.seven + 0.6, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })]];
+const OBS = [[S.scanA[0] - 0.4, F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
+  [S.seven, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })],
+  [S.eight - 0.6, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })], [S.eight, F({ x: 800, y: 250, w: 1000, h: 170, o: 0 })]];
+const PRED = [[S.scanA[0] - 0.4, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanA[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],
+  [S.four, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.four + 0.5, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })],
+  [S.scanB[0] - 0.4, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanB[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],
+  [S.seven, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })],
+  [S.eight - 0.6, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })], [S.eight, F({ x: 800, y: 530, w: 1000, h: 170, o: 0 })]];
+
+// ---------------------------------------------------------------- data
+const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+function pixels(i) {
+  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+  const px = x.getImageData(0, 0, c.width, c.height).data, v = new Uint8Array(c.width * c.height);
+  for (let k = 0; k < v.length; k++) v[k] = px[4 * k];
+  return { v, w: c.width, h: c.height };
+}
+const M = await (await fetch(U(DATA + "scene.json"))).json();
+const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
+const VOLS = ["fdl", ...range(NS).map((k) => `cw${k}`)];
+$("topImg").src = U(DATA + "topview.png");
+const [curtImg, topTex, ...volImgs] = await Promise.all([img(U(DATA + "curtains.png")), img(U(DATA + "topview.png")), ...VOLS.map((v) => img(U(DATA + v + ".png")))]);
+const CURT = pixels(curtImg), L = M.L, A = M.A;
+const ROW = { obs: 0, fdl: 1 }; range(NS).forEach((k) => (ROW[`cw${k}`] = 2 + k));
+
+// ---------------------------------------------------------------- curtains: each column from row `left` before
+// the split (how far the reading has got), row `right` after it
+const cv = {};
+for (const id of ["curtObs", "curtPred"]) { const c = $(id).querySelector("canvas"); c.width = A; c.height = L; cv[id] = { c, x: c.getContext("2d"), img: c.getContext("2d").createImageData(A, L), key: "" }; }
+function drawCurt(id, left, right, split) {
+  const C = cv[id], n = Math.round(split * A), key = `${left}|${right}|${n}`;
+  if (C.key === key) return; C.key = key;
+  const d = C.img.data;
+  for (let z = 0; z < L; z++) for (let a = 0; a < A; a++) {
+    const row = a < n ? left : right, o = 4 * (z * A + a);
+    if (row < 0) { d[o + 3] = 0; continue; }
+    const r = CURT.v[(row * L + z) * A + a] * 3; d[o] = LUT[r]; d[o + 1] = LUT[r + 1]; d[o + 2] = LUT[r + 2]; d[o + 3] = 255;
+  }
+  C.x.putImageData(C.img, 0, 0);
+}
+
+// ---------------------------------------------------------------- noise
+const nctx = $("noiseCv").getContext("2d"), nimg = nctx.createImageData(72, 72);
+function drawNoise(seed) {
+  let r = seed * 7919 + 17;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 72 * 72; i++) {
+    const g = Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+    const k = Math.round(clamp(127.5 + 48 * g, 0, 255)) * 3; nimg.data.set([LUT[k], LUT[k + 1], LUT[k + 2], 255], 4 * i);
+  }
+  nctx.putImageData(nimg, 0, 0);
+}
+
+// ---------------------------------------------------------------- 3D
+const canvas = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 600 / 560, 0.01, 20);
+const topKm = L * M.level_km, BOX_H = topKm * 8 / (M.grid * 3);    // x8 vertical exaggeration, side = 256 px x 3 km
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-1, 2, -0.5); scene.add(sun);
+
+function volTexture(i) {                                     // the viewer's atlas -> [W, H, L], level 0 = the top
+  const { v, w } = pixels(i), W = M.W, H = M.H, C = M.cols, out = new Uint8Array(W * H * L);
+  for (let lv = 0; lv < L; lv++) {
+    const r0 = Math.floor(lv / C) * H, c0 = (lv % C) * W;
+    for (let y = 0; y < H; y++) out.set(v.subarray((r0 + y) * w + c0, (r0 + y) * w + c0 + W), (lv * H + y) * W);
+  }
+  const t = new THREE.Data3DTexture(out, W, H, L);
+  t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
+const volTex = volImgs.map(volTexture);
+const floorTex = new THREE.Texture(topTex); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.needsUpdate = true;
+
+// the box [0, 1] x [0, BOX_H] x [0, 1]: x east (image column), z south (image row), y up
+const volMat = new THREE.ShaderMaterial({
+  // back faces, no depth test: the box's bottom face lies on the floor, so it would always lose against it
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, glslVersion: THREE.GLSL3,
+  uniforms: { uA: { value: volTex[0] }, uB: { value: volTex[0] }, uMix: { value: 0 }, uAlpha: { value: 0 },
+    uH: { value: BOX_H }, uCamLocal: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(-0.45, 0.85, -0.3).normalize() } },
+  vertexShader: `out vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `precision highp float; precision highp sampler3D;
+    in vec3 vPos; out vec4 fragOut; uniform sampler3D uA, uB; uniform float uMix, uAlpha, uH; uniform vec3 uCamLocal, uSun;
+    float dens(vec3 p){ vec3 q = vec3(p.x, p.z, 1.0 - p.y / uH); return mix(texture(uA, q).r, texture(uB, q).r, uMix); }
+    void main(){
+      vec3 ro = uCamLocal, rd = normalize(vPos - uCamLocal), inv = 1.0 / rd;
+      vec3 t0 = (vec3(0.0) - ro) * inv, t1 = (vec3(1.0, uH, 1.0) - ro) * inv;
+      vec3 a = min(t0, t1), b = max(t0, t1);
+      float tn = max(max(a.x, a.y), max(a.z, 0.0)), tf = min(min(b.x, b.y), b.z);
+      if (tf <= tn) discard;
+      float dt = uH / 70.0, T = 1.0; vec3 C = vec3(0.0);
+      for (int i = 0; i < 400; i++) {
+        float t = tn + (float(i) + 0.5) * dt; if (t >= tf || T < 0.01) break;
+        vec3 p = ro + rd * t; float g = dens(p);
+        if (g < 0.02) continue;
+        float s = 1.0 - exp(-pow(g, 1.4) * 380.0 * dt);
+        float sh = 0.0;
+        for (int j = 1; j <= 5; j++) sh += dens(p + uSun * uH * 0.12 * float(j));
+        float lit = exp(-sh * 2.0);
+        vec3 col = mix(vec3(0.30, 0.36, 0.48), vec3(0.98), lit) * mix(0.8, 1.0, p.y / uH);   // on white: shadows carry the shape
+        C += T * s * col; T *= 1.0 - s;
+      }
+      float al = (1.0 - T) * uAlpha; if (al < 0.003) discard;
+      fragOut = vec4(C / max(1.0 - T, 1e-4), al);
+    }`,
+});
+const world = new THREE.Group(); scene.add(world);
+const boxGeo = new THREE.BoxGeometry(1, BOX_H, 1).translate(0.5, BOX_H / 2, 0.5);
+const box = new THREE.Mesh(boxGeo, volMat); box.renderOrder = 2; world.add(box);
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 });
+world.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat));
+const floorMat = new THREE.MeshBasicMaterial({ map: floorTex, transparent: true });
+world.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), floorMat));
+
+// the track on the floor, its curtain (a translucent ribbon), the band being read and the beam under the satellite.
+// The track's pixels are a staircase: drawn as is, its sideways steps overlap the translucent ribbon with itself
+// and show as darker columns, so the 3D path is a moving average of the pixel centres (the curtains keep the pixels)
+const P0 = M.xs.map((x, i) => [(x + 0.5) / M.grid, (M.ys[i] + 0.5) / M.grid]);
+const SMOOTH = 12;
+const P = P0.map((_, i) => {
+  const h = Math.min(SMOOTH, i, A - 1 - i); let x = 0, z = 0;
+  for (let j = i - h; j <= i + h; j++) { x += P0[j][0]; z += P0[j][1]; }
+  return new THREE.Vector3(x / (2 * h + 1), 0, z / (2 * h + 1));
+});
+const trackGeo = new THREE.BufferGeometry().setFromPoints(P.map((p) => p.clone().setY(0.002)));
+const trackLine = new THREE.Line(trackGeo, new THREE.LineBasicMaterial({ color: 0xf0453a })); world.add(trackLine);
+const rib = new Float32Array(A * 6), ribIdx = [];
+P.forEach((p, i) => { rib.set([p.x, 0.002, p.z, p.x, BOX_H, p.z], 6 * i); if (i) { const a = 2 * (i - 1); ribIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+const ribGeo = new THREE.BufferGeometry(); ribGeo.setAttribute("position", new THREE.BufferAttribute(rib, 3)); ribGeo.setIndex(ribIdx);
+const ribbon = new THREE.Mesh(ribGeo, new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+ribbon.renderOrder = 3; world.add(ribbon);
+const band = new THREE.Mesh(ribGeo.clone(), new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+band.geometry.index = ribGeo.index.clone(); band.renderOrder = 4; world.add(band);
+const BAND = 2;                                            // its half width, in track pixels
+const beamGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0xf0453a, transparent: true })); world.add(beam);
+
+// CloudSat (its meshes are Draco-compressed: the decoder comes from Google's CDN, as in three.js's examples)
+const SAT_Y = BOX_H + 0.28;
+let sat = null; const satMats = [];
+new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"))
+  .load(U("models/cloudsat.glb"), (g) => {
+    sat = new THREE.Group(); const m = g.scene;
+    const bb = new THREE.Box3().setFromObject(m), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    const k = 0.2 / Math.max(size.x, size.y, size.z);
+    m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k); m.rotation.y = Math.PI / 2;
+    sat.add(m); world.add(sat); sat.visible = false;
+    m.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.renderOrder = 5; satMats.push(o.material); } });
+  }, undefined, (e) => console.warn("satellite:", e));
+const along = (u) => {
+  const f = u * (A - 1), i = clamp(Math.floor(f), 0, A - 2), w = f - i;
+  return { p: P[i].clone().lerp(P[i + 1], w), d: P[A - 1].clone().sub(P[0]).normalize() };
+};
+// from the west, a little south: the track runs left (north) to right (south), like the curtains
+const target = new THREE.Vector3(0.5, BOX_H * 0.55, 0.5);
+function placeCamera(t) {
+  const az = Math.PI + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.55, r = 2.75;
+  camera.position.set(target.x + r * Math.cos(el) * Math.cos(az), target.y + r * Math.sin(el), target.z + r * Math.cos(el) * Math.sin(az));
+  camera.lookAt(target);
+}
+
+// ---------------------------------------------------------------- wires
+const wires = $("wires"), NSV = "http://www.w3.org/2000/svg";
+const mk = (n, a) => { const e = document.createElementNS(NSV, n); for (const k in a) e.setAttribute(k, a[k]); wires.appendChild(e); return e; };
+wires.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>`;
+const wire = () => ({ p: mk("line", { stroke: "#555", "stroke-width": 2, "marker-end": "url(#ah)" }), d: mk("rect", { width: 10, height: 10, fill: "#205ea6" }) });
+const Wi = { in: wire(), nz: wire(), out: wire() };
+function setWire(w, x1, y1, x2, y2, o, pulse) {
+  w.p.setAttribute("x1", x1); w.p.setAttribute("y1", y1); w.p.setAttribute("x2", x2); w.p.setAttribute("y2", y2); w.p.style.opacity = o;
+  if (pulse > 0 && pulse < 1 && o > 0.5) { const u = ease(pulse); w.d.setAttribute("x", x1 + (x2 - x1) * u - 5); w.d.setAttribute("y", y1 + (y2 - y1) * u - 5); w.d.style.opacity = 1; }
+  else w.d.style.opacity = 0;
+}
+
+// ---------------------------------------------------------------- one frame of the film at time t
+const place = (id, k) => { const e = $(id); e.style.transform = `translate(${k.x - k.w / 2}px, ${k.y - k.h / 2}px)`; e.style.width = `${k.w}px`; e.style.height = `${k.h}px`; e.style.opacity = k.o; return k; };
+let capKey = "", lastSeed = -1;
+function frame(t) {
+  const B = t >= S.four;
+  const im = place("img", kf(IMG, t)), nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
+  place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
+  // the chip: FDL, then CloudWeaver
+  const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
+  $("chipBg").style.background = m > 0.5 ? "var(--cw)" : "var(--fdl)"; $("chipF").style.opacity = 1 - ramp(m, 0, 0.5); $("chipC").style.opacity = ramp(m, 0.5, 1);
+  // noise: a new draw at each redraw (seed k), flickering while it is redrawn
+  let seed = 1; for (let k = 1; k < NS; k++) if (t >= R(k)) seed = k + 1;
+  const flick = range(NS - 1).some((i) => t >= R(i + 1) && t < R(i + 1) + 0.5);
+  if (flick) drawNoise(Math.floor(t * 30)); else if (seed !== lastSeed) { drawNoise(seed); lastSeed = seed; }
+  if (flick) lastSeed = -1;
+  $("noiseTag").textContent = B ? `noise · draw ${seed}` : "noise";
+  // pulses along the wires
+  const P1 = (a, b) => (t > a && t < b ? ramp(t, a, b) : -1);
+  // the image is encoded once: on a redraw only the noise goes in again
+  const pin = B ? P1(S.four + 1.3, S.four + 2.0) : P1(S.two + 1.2, S.two + 1.9);
+  const pnz = B ? Math.max(pin, ...range(NS - 1).map((i) => P1(R(i + 1), R(i + 1) + 0.5))) : -1;
+  const pout = B ? Math.max(P1(S.volB[0] - 0.6, S.volB[0]), ...range(NS - 1).map((i) => P1(R(i + 1) + 0.3, R(i + 1) + 0.8))) : P1(S.two + 1.8, S.two + 2.5);
+  // (the redraws' volume crossfade follows the pulse: R(k) + 0.4 .. + 1.2)
+  setWire(Wi.in, im.x + im.w / 2 + 14, im.y, ch.x - ch.w / 2 - 12, im.y, Math.min(im.o, ch.o), pin);
+  setWire(Wi.nz, nz.x + nz.w / 2 + 14, nz.y, ch.x - ch.w / 2 - 12, nz.y, Math.min(nz.o, ch.o), pnz);
+  setWire(Wi.out, ch.x + ch.w / 2 + 14, ch.y, vw.x - vw.w / 2 + 70, ch.y, Math.min(ch.o, vw.o), pout);
+
+  // the volume on show
+  let volA = 0, volB = 0, mix = 0, alpha;
+  if (!B) alpha = ease(ramp(t, S.two + 2.2, S.two + 3.0));
+  else if (t < S.volB[0]) alpha = 1 - ease(ramp(t, S.four, S.four + 0.6));
+  else {
+    alpha = ease(ramp(t, ...S.volB)); volA = volB = 1;
+    for (let k = 1; k < NS; k++) { const a = R(k) + 0.4; if (t >= a) { volA = k; volB = k + 1; mix = ease(ramp(t, a, a + 0.8)); } }
+  }
+  // the readings along the track: rev = how far the current one has got, si = which (= the sample, in B)
+  const scans = B ? SCANS_B : [{ ab: S.scanA, sat: true }];
+  let satU = null, fade = 0, rev = 0, si = -1;
+  scans.forEach(({ ab: [a, b], sat: flies }, i) => {
+    const u = flies ? -0.18 + 1.36 * ramp(t, a, b) : ramp(t, a, b);   // the satellite leads in and out past the track
+    if (flies && t >= a - 0.4 && t <= b + 0.4) { satU = u; fade = Math.min(ramp(t, a - 0.4, a), 1 - ramp(t, b, b + 0.4)); }
+    if (t >= a) { si = i; rev = clamp(u); }
+  });
+  if (t < S.seven) {
+    drawCurt("curtObs", ROW.obs, -1, B ? 1 : rev);
+    if (!B) drawCurt("curtPred", ROW.fdl, -1, rev);
+    else if (si >= 0) drawCurt("curtPred", ROW[`cw${si}`], si > 0 ? ROW[`cw${si - 1}`] : -1, rev);   // over the previous sample
+    const sn = Math.max(1, si + 1);
+    $("predTag").className = `tag up ${B ? "cw" : "fdl"}`;
+    $("predTag").textContent = B ? `CloudWeaver · sample ${sn}` : "FDL";
+    $("predTag").style.display = ""; $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = "none";
+  } else {                                                    // the comparison: FDL | CloudWeaver, wiped
+    const w = t < S.seven + 1.2 ? 1 : 0.5 + 0.38 * Math.sin((t - S.seven - 1.2) * 1.3);
+    drawCurt("curtObs", ROW.obs, -1, 1);
+    drawCurt("curtPred", ROW.fdl, ROW.cw0, w);
+    $("predTag").style.display = "none";
+    const on = t > S.seven + 1.0;
+    $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = on ? "" : "none";
+    $("divider").style.left = `${w * 100}%`;
+  }
+  // caption and title
+  const cap = CAPS.find(([a, b]) => t >= a && t < b);
+  const key = cap ? cap[2] : "";
+  if (key !== capKey) { capKey = key; $("cap").innerHTML = key; }
+  $("cap").style.opacity = cap ? Math.min(ramp(t, cap[0], cap[0] + 0.4), 1 - ramp(t, cap[1] - 0.35, cap[1])) : 0;
+
+  // 3D
+  if (vw.o > 0.001) {
+    const u = volMat.uniforms;
+    u.uA.value = volTex[volA]; u.uB.value = volTex[volB]; u.uMix.value = mix; u.uAlpha.value = alpha;
+    // the satellite's pass draws the track and its curtain as it goes; they stay; each reading is a band crossing it
+    const drawn = B ? 1 : (si >= 0 ? rev : 0);
+    ribGeo.setDrawRange(0, Math.round(drawn * (A - 1)) * 6); trackGeo.setDrawRange(0, Math.round(drawn * A));
+    ribbon.visible = trackLine.visible = drawn > 0;
+    const sc = scans[Math.max(si, 0)], moving = si >= 0 && t <= sc.ab[1];
+    band.visible = moving && rev > 0;
+    if (band.visible) { const c = Math.round(rev * (A - 1)), i0 = clamp(c - BAND, 0, A - 2), i1 = clamp(c + BAND, 1, A - 1);
+      band.geometry.setDrawRange(i0 * 6, (i1 - i0) * 6); }
+    if (satU !== null) {
+      const { p, d } = along(satU);
+      beamGeo.attributes.position.setXYZ(0, p.x, SAT_Y - 0.03, p.z); beamGeo.attributes.position.setXYZ(1, p.x, 0.002, p.z);
+      beamGeo.attributes.position.needsUpdate = true; beam.material.opacity = fade * (satU >= 0 && satU <= 1 ? 1 : 0.25); beam.visible = true;
+      if (sat) { sat.visible = true; sat.position.set(p.x, SAT_Y, p.z); sat.rotation.y = Math.atan2(d.x, d.z); for (const mm of satMats) mm.opacity = fade; }
+    } else { beam.visible = false; if (sat) sat.visible = false; }
+    placeCamera(t); world.updateMatrixWorld();
+    u.uCamLocal.value.copy(camera.position).applyMatrix4(box.matrixWorld.clone().invert());
+    renderer.render(scene, camera);
+  }
+}
+
+// ---------------------------------------------------------------- fit the stage, play
+let scale = 1;
+function fit() {
+  scale = Math.min(innerWidth / 1600, innerHeight / 900);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  renderer.setPixelRatio(Math.min(2, scale * devicePixelRatio)); renderer.setSize(600, 560, false);
+}
+addEventListener("resize", fit); fit();
+let t = 0, playing = !STILL, last = performance.now(), visible = true;
+if (STILL) t = S.seven + 3;
+const qt = new URLSearchParams(location.search).get("t");                    // ?t=seconds holds that time (screenshots)
+if (qt !== null) { t = +qt; playing = false; }
+function toggle() { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); }
+$("pause").classList.toggle("paused", !playing);
+document.body.addEventListener("click", toggle);
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing && visible) { t += dt; if (t > S.end) t = 0; }
+  if (visible) frame(t);
+  requestAnimationFrame(loop);
+}
+new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+requestAnimationFrame(loop);
+// for recording a video (frames captured one by one): draw time s now; ready once the satellite has loaded
+window.cwSeek = (s) => { t = s; playing = false; frame(t); };
+window.cwReady = () => !!sat;
+window.cwEnd = S.end;
+</script>
+</body>
+</html>

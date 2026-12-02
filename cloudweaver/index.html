@@ -79,6 +79,8 @@ tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft)
 
 .viewer { position: relative; height: min(78vh, 720px); min-height: 480px; border: 1px solid var(--line); overflow: hidden; background: #fff; }
 .viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.anim { position: relative; aspect-ratio: 16 / 9; margin: 4px 0 22px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.anim iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .vlinks { display: flex; justify-content: flex-end; margin-top: 8px; font-size: 14px; }
 
 pre.bib { position: relative; margin: 0; padding: 18px 20px; background: #fff; border: 1px solid var(--line); font-family: var(--mono); font-size: 13.5px; line-height: 1.55; overflow-x: auto; color: var(--ink); }
@@ -178,17 +180,13 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 
 <section id="idea">
   <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
-  <figure>
-    <div class="frame"><img src="img/teaser.webp" alt="From a single top-view satellite image, CloudWeaver generates vertical curtains one after the other, then fills the gaps into a dense 3D cloud field." width="2117" height="446"></div>
-  </figure>
+  <!-- method animation (method.html): image -> FDL (deterministic) -> blurry 3D, read along the CloudSat track;
+       then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
+  <div class="anim" style="margin-top: 18px"><iframe src="method.html" title="Deterministic baseline versus CloudWeaver, animated" loading="lazy"></iframe></div>
 </section>
 
 <section id="method">
   <h2>Method</h2>
-  <!-- TODO animation: input image -> [regression baseline] -> blurry 3D -> read back along the observed line:
-       observed vs predicted curtain. Then the baseline is swapped for CloudWeaver (bigger box, seed generator
-       under the input image): image + noise -> sharp 3D -> sharp along the line; then resample the noise to
-       show the volume change. -->
   <p>Radar and LiDAR only observe clouds along a one-pixel-wide vertical curtain under the satellite track. CloudWeaver learns a conditional flow-matching model of these curtains given the top-view image, for any line through it. At inference it weaves a full volume from many intersecting curtains, each consistent with the ones already drawn, and fills the remaining gaps.</p>
   <figure class="narrow">
     <div class="frame"><img src="img/training.webp" alt="A conditioning network encodes the top view into features, read along a queried track; a flow-matching network turns noise into a vertical curtain conditioned on them." width="1025" height="1075" loading="lazy"></div>
