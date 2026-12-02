@@ -6,6 +6,14 @@
 <title>CloudWeaver · 3D viewer</title>
 <!-- built from the supplementary's viewer (knitflow: flow_matching/chords/supp_page_template.html);
      data from site_page_data.py -->
+<script>
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation) else the system setting
+(() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
+    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
+  apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
+</script>
 <style>
 :root {
   --bg: #fff; --line: #000; --line-2: #000;
@@ -16,6 +24,12 @@
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --r: 0; --r-sm: 0; color-scheme: light;
+}
+:root[data-theme=dark] {
+  --bg: #151515; --line: #cfcfcf; --line-2: #cfcfcf; --ink: #f2f2f2; --text: #d0d0d0; --dim: #9a9a9a;
+  --accent: #7ab0ea; --accent-soft: rgba(122, 176, 234, 0.15); --on-accent: #0d0d0d;
+  --glass: rgba(21, 21, 21, 0.9); --sky-a: #23272d; --sky-b: #0f1013; --edge: rgba(235, 235, 235, 0.5);
+  --thumb-bg: #333; --scrim: rgba(0, 0, 0, 0.55); color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -784,6 +798,7 @@ body.scroll #stage { touch-action: pan-y; }
         AVOID = d.r.map(Number); cam.pitch = 0.5; fitHero(); redraw();
       });
       window.addEventListener("resize", () => { if (AVOID) { fitHero(); redraw(); } });
+      window.addEventListener("cw-theme", redraw);   // the edge colour is read at each draw
       if (parent !== window) parent.postMessage({ cw: "hello" }, "*");
     }
     let scrollP = 0;
