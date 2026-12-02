@@ -42,6 +42,7 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 50% 50%; }
 #cv { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; }
 #gl { position: absolute; left: 620px; top: 40px; width: 960px; height: 780px; }
+#fx { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; pointer-events: none; }
 .el { position: absolute; left: 0; top: 0; opacity: 0; }
 .el > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); opacity: 0; }
@@ -90,12 +91,14 @@ addEventListener("DOMContentLoaded", () => {
   <div class="el" id="img"><img id="topImg" alt="Top-view satellite image"></div>
   <canvas id="cv" width="1600" height="900"></canvas>
   <canvas id="gl"></canvas>
+  <canvas id="fx" width="1600" height="900"></canvas>
   <div class="lbl" id="lImg">top view <span class="m" data-k="I">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
   <div class="lbl p" id="lEnc">encoder <span class="m" data-k="pcond">φ<sup>cond</sup></span></div>
   <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· once per image</span></div>
   <div class="lbl p" id="lNet">U-Net <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
   <div class="lbl" id="lCount"></div>
   <div class="lbl" id="lNN">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
+  <div class="lbl" id="lNoise">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span> <span class="d">+ given columns</span> <span class="m" data-k="Rn">ℛ<sub>n</sub></span></div>
   <div class="lbl" id="lGiven">given columns <span class="m" data-k="Rn">ℛ<sub>n</sub></span> <span class="d">· where earlier curtains cross</span></div>
   <div id="cap"></div>
 </div>
@@ -178,6 +181,17 @@ const CURT = LINES.map(([x1, y1, x2, y2]) => {
 });
 const GIVEN = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([s]) => s));
 const NOISE = new Uint8Array(L * NS).map(() => Math.floor(rnd() * 256));
+// curtain k's crossings with the earlier first-five curtains: where along it (s) and where in the box (x, z)
+const CROSS = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([sa]) => ({ s: sa, x: lerp(a[0], a[2], sa), z: lerp(a[1], a[3], sa) })));
+// the noise input of curtain k, its given columns filled in once they have landed
+const noiseCv = { c: Object.assign(document.createElement("canvas"), { width: NS, height: L }), key: "" };
+function noiseIn(k, landed) {
+  const key = `${k}|${landed}`; if (noiseCv.key === key) return noiseCv.c; noiseCv.key = key;
+  const x = noiseCv.c.getContext("2d"), im = x.createImageData(NS, L), given = new Uint8Array(NS);
+  if (landed) for (const { s: sa } of CROSS[k]) { const i = Math.round(sa * (NS - 1)); for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < NS) given[j] = 1; }
+  for (let lv = 0; lv < L; lv++) for (let i = 0; i < NS; i++) { const o = lv * NS + i, r = (given[i] ? CURT[k][o] : NOISE[o]) * 3; im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * o); }
+  x.putImageData(im, 0, 0); return noiseCv.c;
+}
 
 // ---------------------------------------------------------------- 3D
 const glc = $("gl"), VW = 960, VH = 780;
@@ -274,7 +288,8 @@ function placeCamera(t) {
 }
 
 // ---------------------------------------------------------------- 2D: image -> encoder -> features (isometric stack) -> U-Net
-const cv = $("cv"), g = cv.getContext("2d");
+const cv = $("cv"), fxc = $("fx"), fx = fxc.getContext("2d");
+let g = cv.getContext("2d");                                     // (arrowOn draws the same arrows on fx)
 const COL = {};
 const readCol = () => { const st = getComputedStyle(document.documentElement); for (const k of ["bg", "ink", "wire", "acc", "tagbg"]) COL[k] = st.getPropertyValue("--" + k).trim();
   edgeMat.color.set(document.documentElement.dataset.theme === "dark" ? 0xdddddd : 0x000000); };
@@ -294,6 +309,7 @@ function arrow(x1, y1, x2, y2, a = 1) {
   g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - h * Math.cos(an - 0.4), y2 - h * Math.sin(an - 0.4)); g.lineTo(x2 - h * Math.cos(an + 0.4), y2 - h * Math.sin(an + 0.4)); g.fill();
   g.globalAlpha = 1;
 }
+function arrowOn(c, x1, y1, x2, y2, a) { const keep = g; g = c; arrow(x1, y1, x2, y2, a); g = keep; }   // the same arrow on another canvas
 function box(B, a, lit = 0) {
   if (a <= 0) return;
   g.globalAlpha = a; g.fillStyle = COL.bg; g.fillRect(B.x - B.w / 2, B.y - B.h / 2, B.w, B.h);
@@ -361,7 +377,7 @@ function frame(t) {
   }
   // the crossings of the curtain being made with the earlier ones: its given columns
   let anyX = 0;
-  XMARK.forEach((ms, j) => ms.forEach((l) => { const a = j === k ? ease(ramp(ts, 0.5, 0.9)) * (1 - ease(ramp(ts, T.slot - 0.4, T.slot))) : 0; l.material.opacity = a; l.visible = a > 0.003; anyX = Math.max(anyX, a); }));
+  XMARK.forEach((ms, j) => ms.forEach((l) => { const a = j === k ? ease(ramp(ts, 0.15, 0.35)) * (1 - ease(ramp(ts, T.slot - 0.4, T.slot))) : 0; l.material.opacity = a; l.visible = a > 0.003; anyX = Math.max(anyX, a); }));
   label("lGiven", 820, 90, anyX);
   $("lCount").innerHTML = `curtain <span class="m" data-k="Cn">𝒞<sub>n</sub></span>, n = ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
   label("lCount", 1420, 90, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - nn), "left");
@@ -373,6 +389,26 @@ function frame(t) {
   placeCamera(t); world.updateMatrixWorld(); camera.updateMatrixWorld();
   { let mn = 1e9; for (const x of [0, 1]) for (const y of [0, BOX_H]) for (const z of [0, 1]) { const v = new THREE.Vector3(x, y, z).project(camera); mn = Math.min(mn, (v.x + 1) / 2 * VW); }
     glc.style.left = `${VOL_L - mn}px`; }                       // the box's left edge one gap after the U-Net
+  fx.clearRect(0, 0, 1600, 900);
+  const NP = { x: NET.x, y: NET.y + NET.h / 2 + GAP + 44, w: 280, h: 88 };          // the noise input, one gap under the U-Net
+  const aP = k >= 0 ? ease(ramp(ts, 0.1, 0.35)) * fadeL : 0;
+  if (aP > 0) {
+    const landed = ts > 0.8;
+    fx.globalAlpha = aP; fx.imageSmoothingEnabled = false; fx.drawImage(noiseIn(k, landed), NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
+    fx.strokeStyle = COL.ink; fx.lineWidth = 1.5; fx.strokeRect(NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
+    if (landed) { fx.fillStyle = COL.acc; for (const { s: sa } of CROSS[k]) fx.fillRect(NP.x - NP.w / 2 + sa * NP.w - 1.5, NP.y - NP.h / 2, 3, 8); }
+    fx.globalAlpha = 1;
+    arrowOn(fx, NP.x, NP.y - NP.h / 2, NET.x, NET.y + NET.h / 2, aP);
+    // the flights: each crossing's column, from its post in the box down to its place in the noise
+    const u = ease(ramp(ts, 0.35, 0.8)), gl0 = parseFloat(glc.style.left) || 620;
+    if (u > 0 && u < 1) for (const { s: sa, x, z } of CROSS[k]) {
+      const v = new THREE.Vector3(x, BOX_H / 2, z).project(camera), sx = gl0 + (v.x + 1) / 2 * VW, sy = 40 + (1 - v.y) / 2 * VH;
+      const tx = NP.x - NP.w / 2 + sa * NP.w, ty = NP.y, cx = lerp(sx, tx, u), cy = lerp(sy, ty, u), hh = lerp(70, NP.h, u), i = Math.round(sa * (NS - 1));
+      for (let lv = 0; lv < L; lv++) { const r = CURT[k][lv * NS + i] * 3; fx.fillStyle = `rgb(${LUT[r]},${LUT[r + 1]},${LUT[r + 2]})`; fx.fillRect(cx - 2.5, cy - hh / 2 + lv / L * hh, 5, hh / L + 0.5); }
+      fx.strokeStyle = COL.acc; fx.lineWidth = 1.5; fx.strokeRect(cx - 3, cy - hh / 2, 6, hh);
+    }
+  }
+  label("lNoise", NP.x, NP.y + NP.h / 2 + 22, aP, "center");
   volMat.uniforms.uCamLocal.value.copy(camera.position).applyMatrix4(volBox.matrixWorld.clone().invert());
   renderer.render(scene, camera);
 
@@ -392,6 +428,7 @@ function fit() {
   const scale = Math.min(innerWidth / 1600, innerHeight / 900), dpr = Math.min(2, scale * devicePixelRatio);
   $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
   cv.width = Math.round(1600 * dpr); cv.height = Math.round(900 * dpr); g.setTransform(cv.width / 1600, 0, 0, cv.height / 900, 0, 0);
+  fxc.width = cv.width; fxc.height = cv.height; fx.setTransform(fxc.width / 1600, 0, 0, fxc.height / 900, 0, 0);
   renderer.setPixelRatio(Math.min(1.5, dpr)); renderer.setSize(VW, VH, false);
 }
 addEventListener("resize", fit); fit();
