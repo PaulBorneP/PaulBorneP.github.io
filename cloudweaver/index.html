@@ -7,7 +7,7 @@
 <meta name="description" content="CloudWeaver samples plausible 3D cloud fields from a single top-view satellite image.">
 <meta property="og:title" content="CloudWeaver: Generative 3D Cloud Reconstruction from a Single Satellite Image">
 <meta property="og:image" content="img/teaser.webp">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><text x='0' y='32' font-size='32'>🪡</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><text x='0' y='32' font-size='32'>🧵</text></svg>">
 <style>
 :root {
   --bg: #fff; --line: #000; --soft: #d9d9d9; --ink: #000; --text: #222; --dim: #666;
@@ -37,9 +37,10 @@ p { margin: 0 0 14px; }
               linear-gradient(to top left, transparent calc(50% - .5px), var(--soft) 50%, transparent calc(50% + .5px)); }
 .placeholder span { background: #fff; padding: 6px 12px; border: 1px solid var(--line); }
 .title { position: absolute; left: 0; bottom: 0; width: max-content; max-width: 58%; padding: 22px 26px; pointer-events: none; }
-.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: #000; position: relative; padding: 0.08em 0; }
+.title h1 { margin: 0; font: normal clamp(44px, 7.5vw, 100px)/1 "CloudweaverSoft", var(--font); letter-spacing: 0; color: #000; position: relative; padding: 0.08em 0; display: flex; align-items: center; }
 .title h1 svg { display: block; overflow: visible; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.title h1 .emo { display: inline-block; font: normal 0.5em/1 system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; margin-left: -0.06em; }   /* the svg already ends with a margin */
 .title .sub { display: inline-block; margin-top: 10px; padding: 3px 10px; background: #fff; border: 1px solid var(--line); font-size: clamp(15px, 1.7vw, 20px); color: var(--text); max-width: 40em; }
 .bottom { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 32px; padding: 18px 0 22px; }
 .authors { font-size: 16.5px; }
@@ -147,7 +148,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
     <!-- TODO 3D cloud animation; for now the 3D viewer -->
     <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
-      <h1>CloudWeaver</h1>
+      <h1>CloudWeaver <span class="emo" aria-hidden="true">🧵</span></h1>
       <div class="sub">Generative 3D Cloud Reconstruction from a Single Satellite Image</div>
     </div>
   </div>
@@ -343,8 +344,9 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; }));
     { const c = C[0], m = c.reduce((s, p) => [s[0] + p[0] / c.length, s[1] + p[1] / c.length], [0, 0]);
       if (c.reduce((s, p, i) => s + (p[0] - m[0]) * N[0][i][0] + (p[1] - m[1]) * N[0][i][1], 0) < 0) N.forEach((n) => n.forEach((v) => { v[0] = -v[0]; v[1] = -v[1]; })); }
+    const emo = h1.querySelector(".emo");
     h1.textContent = ""; const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = "CloudWeaver";
-    h1.append(sr, svg);
+    h1.append(sr, svg); if (emo) h1.append(emo);
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const s3 = (u) => u * u * (3 - 2 * u);
@@ -413,7 +415,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
         d += "Z";
       }
       ink.setAttribute("d", d); mk.setAttribute("d", d); mk.setAttribute("stroke-width", (2 * E).toFixed(1));
-      svg.style.opacity = (1 - fade).toFixed(3);
+      svg.style.opacity = (1 - fade).toFixed(3); if (emo) emo.style.opacity = svg.style.opacity;
     }
     // 0 -> 1 as the title rises from where it sits to the top of the screen
     let top0 = 1;
