@@ -91,6 +91,23 @@ thead th { font-weight: 600; color: var(--ink); }
 thead tr:last-child th { border-bottom: 1px solid var(--line); }
 thead tr:first-child th { border-bottom: 0; padding-bottom: 0; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: 0.04em; }
 tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft); }
+.radar-wrap { position: relative; max-width: 720px; margin: 8px auto 0; }
+#radar { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font); }
+.radar-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; font-size: 14px; color: var(--text); margin-bottom: 4px; }
+.radar-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.radar-legend line { stroke-width: 2.5; }
+:root { --cw-ser: #257de0; --base-ser: #8c8c8c; }
+:root[data-theme=dark] { --cw-ser: #338ced; --base-ser: #7a7a7a; }
+.lg.cw line, .ser.cw { stroke: var(--cw-ser); } .lg.ccic line, .lg.icn line, .lg.fdl line, .ser.base { stroke: var(--base-ser); }
+.lg.icn line, .ser.icn { stroke-dasharray: 7 5; } .lg.fdl line, .ser.fdl { stroke-dasharray: 2 4; }
+.ser { fill: none; stroke-width: 2; stroke-linejoin: round; } .ser.cw { stroke-width: 2.5; fill: var(--cw-ser); fill-opacity: 0.12; }
+.ring { fill: none; stroke: var(--soft); stroke-width: 1; } .spoke { stroke: var(--soft); stroke-width: 1; }
+.axlab { fill: var(--text); font-size: 13px; font-weight: 600; } .axlab .u { fill: var(--dim); font-weight: 500; font-size: 11.5px; }
+.pt { stroke: var(--panel); stroke-width: 2; } .pt.cw { fill: var(--cw-ser); } .pt.base { fill: var(--base-ser); }
+.hit { fill: transparent; cursor: default; }
+.radar-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); padding: 5px 9px; font-size: 13px; color: var(--text); white-space: nowrap; transform: translate(-50%, -115%); }
+.radar-tip b { color: var(--ink); }
+.radar-table { margin-top: 8px; font-size: 14px; } .radar-table summary { cursor: pointer; color: var(--dim); }
 .note { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
 
 .viewer { position: relative; height: min(78vh, 720px); min-height: 480px; border: 1px solid var(--line); overflow: hidden; background: var(--panel); }
@@ -270,21 +287,29 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
     <div class="stat"><div class="k">CRPS</div><div class="v">on par</div><div class="d">2.5 vs 2.5 mg/m³</div></div>
     <div class="stat"><div class="k">KID</div><div class="v good">5–8× lower</div><div class="d">3.8 vs 26.1 (×10⁻³)</div></div>
   </div>
-  <div class="tablewrap">
-    <table>
-      <thead>
-        <tr><th></th><th colspan="3">Ice water content, FDL</th><th colspan="3">Ice water content, ICN</th></tr>
-        <tr><th>Method</th><th>RMSE ↓</th><th>CRPS ↓</th><th>KID×10³ ↓</th><th>RMSE ↓</th><th>CRPS ↓</th><th>KID×10³ ↓</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>FDL</td><td>49.5</td><td>3.4</td><td>46.5</td><td>55.5</td><td>4.8</td><td>20.6</td></tr>
-        <tr><td>ICN</td><td>47.9</td><td>3.4</td><td>29.4</td><td>53.9</td><td>4.7</td><td>17.1</td></tr>
-        <tr><td>CCIC</td><td>45.6</td><td>2.5</td><td>26.1</td><td>53.4</td><td>3.7</td><td>9.7</td></tr>
-        <tr class="ours"><td>CloudWeaver</td><td>47.0</td><td>2.5</td><td>3.8</td><td>50.0</td><td>3.2</td><td>2.1</td></tr>
-      </tbody>
-    </table>
+  <div class="radar-wrap">
+    <div class="radar-legend" aria-hidden="true">
+      <span class="lg cw"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>CloudWeaver</span>
+      <span class="lg ccic"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>CCIC</span>
+      <span class="lg icn"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>ICN</span>
+      <span class="lg fdl"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>FDL</span>
+    </div>
+    <svg id="radar" viewBox="-330 -265 660 530" role="img" aria-label="FDL test set: CloudWeaver against FDL, ICN and CCIC on eight metrics, each scaled so that the best method reaches the outer ring"></svg>
+    <div class="radar-tip" id="radarTip" hidden></div>
   </div>
-  <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
+  <p class="note">FDL test set. Each axis is scaled so that the best method reaches the outer ring: best error ÷ error, or score ÷ best score. Hover a point for its value; the numbers are below.</p>
+  <details class="radar-table"><summary>Show the numbers</summary>
+    <div class="tablewrap"><table id="radarTable"></table></div>
+  </details>
+</section>
+
+<!-- the paper's Figure 6 on a globe (globe.html): cloud thickness over Meteosat's full disk, IceCloudNet and CloudWeaver -->
+<section id="disk" class="figsec">
+  <div class="wide" style="display: block">
+    <div class="ahead"><h2>At planetary scale</h2>
+    <p class="kick">Applied to every pixel of a full Meteosat disk, CloudWeaver predicts the thickness of ice clouds from the Atlantic to the Indian Ocean, sharper and more consistent than IceCloudNet. Drag to turn the globe; switch between the image and the two predictions.</p></div>
+    <div class="anim"><iframe id="diskFrame" src="globe.html" title="Cloud thickness over Meteosat's full disk on a globe: the SEVIRI image, IceCloudNet and CloudWeaver" loading="lazy"></iframe></div>
+  </div>
 </section>
 
 <section id="seeds" class="scrolly vid-sec" style="height: 420vh">
@@ -638,6 +663,43 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(vprog(sec) * (scene.F - 1))); post(); postA(); });
   }, { passive: true });
 })();
+</script>
+<script>
+// Results: a spider chart of the FDL test set (the paper's main and geometry tables), each axis scaled so that the best
+// method reaches the outer ring; the same numbers in a table
+{ const M = ["FDL", "ICN", "CCIC", "CloudWeaver"], KEY = { FDL: "fdl", ICN: "icn", CCIC: "ccic", CloudWeaver: "cw" };
+  const AX = [   // name, unit, lower is better, values in the order of M
+    ["IWC RMSE", "mg/m³", true, [49.5, 47.9, 45.6, 47.0]], ["IWC CRPS", "mg/m³", true, [3.4, 3.4, 2.5, 2.5]],
+    ["KID", "×10⁻³", true, [46.5, 29.4, 26.1, 3.8]], ["Column IoU", "%", false, [51.9, 77.8, 80.4, 78.9]],
+    ["Voxel IoU", "%", false, [26.6, 64.4, 53.2, 62.8]], ["Thickness MAE", "km", true, [3.7, 0.5, 0.9, 0.5]],
+    ["Top MAE", "km", true, [5.4, 1.3, 1.4, 1.2]], ["Base MAE", "km", true, [3.9, 1.1, 1.2, 1.1]]];
+  const svg = document.getElementById("radar"), tip = document.getElementById("radarTip"), NS = "http://www.w3.org/2000/svg", R = 200, n = AX.length;
+  const el = (t, a, p = svg) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+  const ang = (k) => -Math.PI / 2 + k * 2 * Math.PI / n, pt = (k, r) => [r * Math.cos(ang(k)), r * Math.sin(ang(k))];
+  const score = (ax, v) => { const best = ax[2] ? Math.min(...ax[3]) : Math.max(...ax[3]); return ax[2] ? best / v : v / best; };
+  for (const f of [0.25, 0.5, 0.75, 1]) el("polygon", { class: "ring", points: AX.map((_, k) => pt(k, R * f).join(",")).join(" ") });
+  AX.forEach((ax, k) => {
+    el("line", { class: "spoke", x1: 0, y1: 0, x2: pt(k, R)[0], y2: pt(k, R)[1] });
+    const [x, y] = pt(k, R + 26), c = Math.cos(ang(k)), t = el("text", { class: "axlab", x, y: y + 4, "text-anchor": Math.abs(c) < 0.2 ? "middle" : c > 0 ? "start" : "end" });
+    t.textContent = ax[0] + " "; const u = el("tspan", { class: "u" }, t); u.textContent = (ax[2] ? "↓ " : "↑ ") + ax[1];
+  });
+  const order = [0, 1, 2, 3];                                   // CloudWeaver drawn last, on top
+  for (const m of order) {
+    const key = KEY[M[m]], cls = m === 3 ? "cw" : "base " + key;
+    el("polygon", { class: "ser " + cls, points: AX.map((ax, k) => pt(k, R * score(ax, ax[3][m])).join(",")).join(" ") });
+  }
+  for (const m of order) AX.forEach((ax, k) => {
+    const [x, y] = pt(k, R * score(ax, ax[3][m]));
+    el("circle", { class: "pt " + (m === 3 ? "cw" : "base"), cx: x, cy: y, r: m === 3 ? 4.5 : 3.5 });
+    const h = el("circle", { class: "hit", cx: x, cy: y, r: 11 });
+    h.addEventListener("pointerenter", () => { const r = svg.getBoundingClientRect(), s = r.width / 660;
+      tip.innerHTML = `<b>${M[m]}</b> · ${ax[0]}: ${ax[3][m]} ${ax[1]}`; tip.hidden = false;
+      tip.style.left = `${(x + 330) * s}px`; tip.style.top = `${(y + 265) * s + 30}px`; });
+    h.addEventListener("pointerleave", () => { tip.hidden = true; });
+  });
+  const tb = document.getElementById("radarTable");
+  tb.innerHTML = `<thead><tr><th>Method</th>${AX.map((a) => `<th>${a[0]} ${a[2] ? "↓" : "↑"}<br><span style="font-weight:500">${a[1]}</span></th>`).join("")}</tr></thead><tbody>`
+    + M.map((name, m) => `<tr${m === 3 ? ' class="ours"' : ""}><td>${name}</td>${AX.map((a) => `<td>${a[3][m]}</td>`).join("")}</tr>`).join("") + "</tbody>"; }
 </script>
 </body>
 </html>

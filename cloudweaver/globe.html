@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver · full disk</title>
+<!-- The planetary-scale figure of the project page (index.html#disk): the paper's Figure 6 on a globe you can turn.
+     MSG4 (Meteosat-11, 0° E) full disk of 2018-11-30 12:42 UTC: the SEVIRI image, and the cloud thickness predicted by
+     IceCloudNet and by CloudWeaver (3-13 km, white = clear in the paper; transparent here). Images: the paper's
+     images/full_disk/ (exploration/icn/full_disk_cmaps.py), resampled to 2048 px -> data/disk/. Each point of the sphere
+     is looked up in the disk image through the geostationary projection (CGMS LRIT/HRIT); the far side is not seen. -->
+<script>
+(() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
+    root.dataset.theme = t === "dark" || t === "light" ? t : "dark"; dispatchEvent(new Event("cw-theme")); };
+  apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
+</script>
+<style>
+:root { --bg: #fff; --ink: #111; --dim: #6b6b6b; --tagbg: #ececec; --line: #000; --acc: #205ea6; --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color-scheme: light; }
+:root[data-theme=dark] { --bg: #121212; --ink: #ededed; --dim: #9a9a9a; --tagbg: #2b2b2b; --line: #d8d8d8; --acc: #7ab0ea; color-scheme: dark; }
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 600 15px/1.4 var(--font); overflow: hidden; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#gl.drag { cursor: grabbing; }
+.seg { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; border: 1px solid var(--line); background: var(--bg); }
+.seg button { font: 600 14px var(--font); color: var(--dim); background: none; border: 0; padding: 8px 16px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
+.info { position: absolute; left: 16px; top: 14px; padding: 6px 11px; background: var(--tagbg); font-size: 14px; }
+.info .d { display: block; color: var(--dim); font-weight: 500; font-size: 13px; }
+#bar { position: absolute; right: 16px; top: 14px; width: 220px; font-size: 12px; color: var(--dim); transition: opacity .3s; }
+#bar .g { height: 10px; border: 1px solid var(--line); margin: 3px 0; }
+#bar .t { display: flex; justify-content: space-between; font: 500 11px ui-monospace, Menlo, monospace; }
+.hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-size: 12px; color: var(--dim); font-weight: 500; }
+@media (max-width: 600px) { #bar { width: 140px; } .seg button { padding: 7px 9px; font-size: 12.5px; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="info">Meteosat-11 full disk<span class="d">30 Nov 2018, 12:42 UTC</span></div>
+<div class="hint">drag to turn the globe</div>
+<div id="bar">Cloud thickness (km)<div class="g" id="barG"></div><div class="t"><span>3</span><span>8</span><span>13</span></div></div>
+<div class="seg" role="group" aria-label="Layer">
+  <button type="button" data-l="0">SEVIRI image</button>
+  <button type="button" data-l="1">IceCloudNet</button>
+  <button type="button" data-l="2" aria-pressed="true">CloudWeaver</button>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+const $ = (id) => document.getElementById(id);
+const meta = await (await fetch("data/disk/meta.json")).json();
+$("barG").style.background = `linear-gradient(90deg, ${meta.cmap.map((c, i) => `rgb(${c}) ${(i / (meta.cmap.length - 1) * 100).toFixed(1)}%`).join(",")})`;
+
+const canvas = $("gl"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+camera.position.set(0, 0, 4.4);
+const load = (u) => new Promise((ok, no) => new THREE.TextureLoader().load(u, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
+const [tIn, tIcn, tCw] = await Promise.all(["input", "icn_thickness", "cw_thickness"].map((n) => load(`data/disk/${n}.webp`)));
+
+// the globe: each point looked up in the disk image through the geostationary projection (sub-satellite point 0° E)
+const mat = new THREE.ShaderMaterial({
+  uniforms: { uIn: { value: tIn }, uIcn: { value: tIcn }, uCw: { value: tCw }, uW: { value: new THREE.Vector3(0, 0, 1) }, uFar: { value: new THREE.Color(0x24272c) } },
+  vertexShader: `varying vec3 vN, vV; void main(){ vN = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `
+    uniform sampler2D uIn, uIcn, uCw; uniform vec3 uW, uFar; varying vec3 vN, vV;
+    void main(){
+      float lat = asin(clamp(vN.y, -1.0, 1.0)), lon = atan(vN.x, vN.z);          // lon 0 on +z, east towards +x
+      const float H = 42164.0, REQ = 6378.137, RPOL = 6356.7523, E2 = 0.00669438;
+      float cl = atan(RPOL * RPOL / (REQ * REQ) * tan(lat));
+      float rl = RPOL / sqrt(1.0 - E2 * cos(cl) * cos(cl));
+      float r1 = H - rl * cos(cl) * cos(lon), r2 = -rl * cos(cl) * sin(lon), r3 = rl * sin(cl);
+      float rn = sqrt(r1 * r1 + r2 * r2 + r3 * r3);
+      vec3 P = vec3(rl * cos(cl) * cos(lon), rl * cos(cl) * sin(lon), rl * sin(cl));
+      bool seen = H * P.x - dot(P, P) > 0.0;                                       // on Meteosat's side of the Earth
+      float x = atan(-r2 / r1), y = asin(-r3 / rn);                                // scan angles (rad)
+      vec2 uv = vec2(0.5 + x * 11927.0 / 3712.0, 0.5 - y * 11927.0 / 3712.0);      // 3 km SEVIRI pixels; north up
+      vec3 c = uFar;
+      if (seen && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+        vec3 img = texture2D(uIn, uv).rgb;
+        vec4 icn = texture2D(uIcn, uv), cw = texture2D(uCw, uv);
+        float dim = 1.0 - 0.55 * (uW.y + uW.z);                                    // the image dims under a thickness map
+        c = img * dim;
+        c = mix(c, icn.rgb, icn.a * uW.y); c = mix(c, cw.rgb, cw.a * uW.z);
+      }
+      float l = 0.55 + 0.45 * max(dot(normalize(vN), vV), 0.0);                    // a little shading towards the limb
+      gl_FragColor = vec4(c * l, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), mat); scene.add(globe);
+
+// layer: 0 image, 1 IceCloudNet, 2 CloudWeaver (cross-faded)
+let layer = 2; const W = new THREE.Vector3(0, 0, 1), WT = new THREE.Vector3(0, 0, 1);
+for (const b of document.querySelectorAll(".seg button")) b.addEventListener("click", () => {
+  layer = +b.dataset.l; WT.set(layer === 0 ? 1 : 0, layer === 1 ? 1 : 0, layer === 2 ? 1 : 0);
+  for (const o of document.querySelectorAll(".seg button")) o.setAttribute("aria-pressed", String(o === b));
+  $("bar").style.opacity = layer === 0 ? 0 : 1;
+});
+
+// turning: drag (it starts on Meteosat's view)
+let yaw = 0, pitch = 0, vy = 0, drag = null, idle = 0;
+canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.classList.add("drag"); canvas.setPointerCapture(e.pointerId); idle = 0; });
+canvas.addEventListener("pointermove", (e) => { if (!drag) return; const s = 3.2 / canvas.clientHeight;
+  vy = (e.clientX - drag.x) * s; yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * s)); drag = { x: e.clientX, y: e.clientY }; });
+const up = () => { drag = null; canvas.classList.remove("drag"); }; canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+
+let fitW = 0, fitH = 0;
+function fit() { const w = canvas.clientWidth, h = canvas.clientHeight; fitW = w; fitH = h; renderer.setPixelRatio(Math.min(1.75, devicePixelRatio)); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.position.z = 1 / Math.tan(15 * Math.PI / 180) * (w / h < 1 ? 1.5 / (w / h) : 1.5); camera.updateProjectionMatrix(); }
+addEventListener("resize", fit); fit();
+let last = performance.now(), visible = true, t = 0;
+new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+(function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (canvas.clientWidth !== fitW || canvas.clientHeight !== fitH) fit();   // keep the globe round whatever the frame does
+  if (visible) {
+    t += dt;
+    if (!drag) { idle += dt; yaw += vy; vy *= 0.92; }                 // it keeps a little of the drag's spin, then stays put
+    W.lerp(WT, 1 - Math.exp(-dt / 0.25)); mat.uniforms.uW.value.copy(W);
+    globe.rotation.set(pitch, -yaw, 0, "XYZ");
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+})(performance.now());
+</script>
+</body>
+</html>
