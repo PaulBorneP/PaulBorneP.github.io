@@ -222,6 +222,13 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div></div>
 </section>
 
+<!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
+<section id="infer" class="scrolly" style="height: 880vh">
+  <div class="sticky"><div class="wide">
+    <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
+  </div></div>
+</section>
+
 <section id="seeds" class="scrolly" style="height: 630vh">
   <div class="sticky"><div class="wide">
     <div class="shead">
@@ -543,7 +550,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const post = () => { const p = progress(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
   tframe.addEventListener("load", () => { tp = -1; post(); });
   // the method and training animations: each one's time follows the scroll through its section
-  const anims = [["anim", "animFrame"], ["train", "trainFrame"], ["inpaint", "inpFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
+  const anims = [["anim", "animFrame"], ["train", "trainFrame"], ["inpaint", "inpFrame"], ["infer", "infFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });

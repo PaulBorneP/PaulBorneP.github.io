@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver · inference</title>
+<!-- The inference animation of the project page (index.html#infer), on a fixed 1600 x 900 stage. One FDL test scene
+     (row 7408): the top view and the conditioner's feature map (data/training/), and CloudWeaver's 3D member 0
+     (data/method/cw0.png, the method animation's first sample). Every curtain shown is that volume read along its
+     line: the values the sweep generated there (the generation steps of the first five are drawn on the
+     flow-matching path, noise -> sample). The 200 lines are drawn at random here, not the sampler's own.
+     ?embed=scroll: the page's scroll sets the time (postMessage {cw: "t", p}); ?t=seconds holds a time. -->
+<script>
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation) else the system setting
+(() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
+    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
+  apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
+</script>
+<style>
+:root {
+  --bg: #fff; --ink: #111; --strong: #000; --dim: #6b6b6b; --tagbg: #ececec; --wire: #555; --acc: #205ea6;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme=dark] { --bg: #121212; --ink: #ededed; --strong: #fff; --dim: #9a9a9a; --tagbg: #2b2b2b; --wire: #9a9a9a; --acc: #7ab0ea; color-scheme: dark; }
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing: antialiased; user-select: none; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 50% 50%; }
+#cv { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; }
+#gl { position: absolute; left: 620px; top: 40px; width: 960px; height: 780px; }
+.el { position: absolute; left: 0; top: 0; opacity: 0; }
+.el > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 17px; padding: 3px 10px; background: var(--tagbg); color: var(--ink); opacity: 0; }
+.lbl.p { background: none; padding: 0; font-size: 19px; }
+.lbl .d { color: var(--dim); font-weight: 500; }
+#cap { position: absolute; left: 0; right: 0; top: 868px; transform: translateY(-50%); text-align: center; font-size: 24px; font-weight: 600; color: var(--ink); opacity: 0; }
+#cap b { font-weight: 700; color: var(--strong); }
+#pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--dim);
+  background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
+body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
+#pause svg { width: 12px; height: 12px; } #pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="el" id="img"><img id="topImg" alt="Top-view satellite image"></div>
+  <canvas id="cv" width="1600" height="900"></canvas>
+  <canvas id="gl"></canvas>
+  <div class="lbl" id="lImg">MSG / SEVIRI · top view</div>
+  <div class="lbl p" id="lEnc">encoder</div>
+  <div class="lbl" id="lFeat">features <span class="d">· once per image</span></div>
+  <div class="lbl p" id="lNet">U-Net</div>
+  <div class="lbl" id="lCount"></div>
+  <div class="lbl" id="lGiven">given columns <span class="d">· where earlier curtains cross</span></div>
+  <div id="cap"></div>
+</div>
+<button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+const $ = (id) => document.getElementById(id);
+const U = (p) => (window.CW_FILES || {})[p] || p;          // a standalone copy inlines its files
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (u) => u * u * (3 - 2 * u);
+const lerp = (a, b, u) => a + (b - a) * u;
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------------------------------------------------------------- the timeline (seconds)
+// 1 the image, encoded once · 2 a line through the volume; its curtain is generated (noise -> sample) and stands
+// in the 3D box · 3 four more, each crossing the earlier ones: those columns are given · 4 faster, up to 200
+// curtains · 5 every other voxel takes the value of the nearest curtain · 6 the cloud, rendered
+const NFIRST = 5, NALL = 200;
+const T = { img: [0, 0.6], enc: [0.8, 1.3], feat: [1.6, 2.3], net: [2.6, 3.1], view: [2.8, 3.8], first: 4.4, slot: 3.4 };
+T.cur = (k) => T.first + k * T.slot;                        // curtain k (0-based) of the first five: its line, then its steps
+T.fast = [T.cur(NFIRST) + 0.4, T.cur(NFIRST) + 5.4]; T.nn = [T.fast[1] + 0.8, T.fast[1] + 4.0];
+T.render = [T.nn[1] + 0.3, T.nn[1] + 1.8]; T.end = T.render[1] + 4.5;
+const CAPS = [
+  [0.2, T.cur(0), `The top view is <b>encoded once</b>`],
+  [T.cur(0), T.cur(1), `A <b>curtain</b> is generated along a line through the volume`],
+  [T.cur(1), T.fast[0], `Each new curtain is given the values of the earlier ones <b>where they cross</b>, and generates the rest`],
+  [T.fast[0], T.nn[0], `And so on, for <b>200 curtains</b>`],
+  [T.nn[0], T.render[0], `The remaining voxels take the value of the <b>nearest curtain</b>`],
+  [T.render[0], T.end + 1, `A full <b>3D cloud</b>, from a single satellite image`],
+];
+
+// ---------------------------------------------------------------- data
+const img = (src, n = 4) => new Promise((ok, no) => {              // retried: a failed load must not leave the frame blank
+  const i = new Image(); i.onload = () => ok(i);
+  i.onerror = () => n > 1 ? setTimeout(() => img(src.startsWith("data:") ? src : src.split("?")[0] + "?r=" + n, n - 1).then(ok, no), 800) : no(new Error(src));
+  i.src = src; });
+const getJSON = async (u, n = 4) => { try { const r = await fetch(u); if (!r.ok) throw new Error(u); return await r.json(); } catch (e) { if (n <= 1) throw e; await new Promise((ok) => setTimeout(ok, 800)); return getJSON(u, n - 1); } };
+function pixels(i) {
+  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+  const px = x.getImageData(0, 0, c.width, c.height).data, v = new Uint8Array(c.width * c.height);
+  for (let k = 0; k < v.length; k++) v[k] = px[4 * k];
+  return { v, w: c.width, h: c.height };
+}
+const M = await getJSON(U("data/method/scene.json"));
+const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
+$("topImg").src = U("data/method/topview.png");
+const [topI, featI, volI] = await Promise.all([img(U("data/method/topview.png")), img(U("data/training/features.png")), img(U("data/method/cw0.png"))]);
+// the volume: [L, H, W] in the viewer's [0, 1] ramp of log10 IWC, level 0 = the top
+const L = M.L, W = M.W, H = M.H, VOL = new Uint8Array(W * H * L);
+{ const { v, w } = pixels(volI), C = M.cols;
+  for (let lv = 0; lv < L; lv++) { const r0 = Math.floor(lv / C) * H, c0 = (lv % C) * W;
+    for (let y = 0; y < H; y++) VOL.set(v.subarray((r0 + y) * w + c0, (r0 + y) * w + c0 + W), (lv * H + y) * W); } }
+
+// ---------------------------------------------------------------- the lines: five chosen, the rest at random
+let rs = 7408; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+const edgePt = (side, u) => [[u, 0], [1, u], [u, 1], [0, u]][side];
+const LINES = [[0.04, 0.32, 0.96, 0.6], [0.28, 0.02, 0.52, 0.98], [0.02, 0.88, 0.86, 0.04], [0.74, 0.02, 0.84, 0.98], [0.02, 0.6, 0.98, 0.2]];
+while (LINES.length < NALL) { const s1 = Math.floor(rnd() * 4), s2 = (s1 + 1 + Math.floor(rnd() * 3)) % 4; LINES.push([...edgePt(s1, 0.03 + 0.94 * rnd()), ...edgePt(s2, 0.03 + 0.94 * rnd())]); }
+const NS = 110;                                                // samples along a curtain
+function cross(a, b) {                                         // where lines a and b cross: [s on a, s on b] or null
+  const [x1, y1, x2, y2] = a, [x3, y3, x4, y4] = b, d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
+  if (Math.abs(d) < 1e-9) return null;
+  const s = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d, u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d;
+  return s >= 0 && s <= 1 && u >= 0 && u <= 1 ? [s, u] : null;
+}
+// curtain k: the volume along its line [L, NS]; its given columns (crossings with the first-five curtains before it)
+const CURT = LINES.map(([x1, y1, x2, y2]) => {
+  const c = new Uint8Array(L * NS);
+  for (let i = 0; i < NS; i++) {
+    const u = i / (NS - 1), x = Math.min(W - 1, Math.floor(lerp(x1, x2, u) * W)), y = Math.min(H - 1, Math.floor(lerp(y1, y2, u) * H));
+    for (let lv = 0; lv < L; lv++) c[lv * NS + i] = VOL[(lv * H + y) * W + x];
+  }
+  return c;
+});
+const GIVEN = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([s]) => s));
+const NOISE = new Uint8Array(L * NS).map(() => Math.floor(rnd() * 256));
+
+// ---------------------------------------------------------------- 3D
+const glc = $("gl"), VW = 960, VH = 780;
+const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, VW / VH, 0.01, 20);
+const BOX_H = L * M.level_km * 10 / (M.grid * 3);             // x10 vertical exaggeration, side = 256 px x 3 km
+const world = new THREE.Group(); scene.add(world);
+const floorTex = new THREE.Texture(topI); floorTex.colorSpace = THREE.SRGBColorSpace; floorTex.needsUpdate = true;
+const floorMat = new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, opacity: 0 });
+world.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), floorMat));
+const boxGeo = new THREE.BoxGeometry(1, BOX_H, 1).translate(0.5, BOX_H / 2, 0.5);
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 });
+world.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat));
+// a curtain: a vertical quad along its line, its texture the values along it (turbo, clear sky transparent)
+function curtainMesh(k) {
+  const [x1, z1, x2, z2] = LINES[k], g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([x1, 0.001, z1, x2, 0.001, z2, x2, BOX_H, z2, x1, BOX_H, z1], 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const c = Object.assign(document.createElement("canvas"), { width: NS, height: L }), tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0 }));
+  m.renderOrder = 3; world.add(m);
+  return { m, c, x: c.getContext("2d"), tex, key: "" };
+}
+const MESH = LINES.map((_, k) => curtainMesh(k));
+// fill curtain k's texture: state tf in [0, 1] of the flow (noise -> sample), its given columns always the sample
+function paint(k, tf, clear = 40) {
+  const C = MESH[k], key = tf.toFixed(2) + clear; if (C.key === key) return; C.key = key;
+  const im = C.x.createImageData(NS, L), d = im.data, given = new Uint8Array(NS);
+  for (const s of (GIVEN[k] || [])) { const i = Math.round(s * (NS - 1)); for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < NS) given[j] = 1; }
+  for (let lv = 0; lv < L; lv++) for (let i = 0; i < NS; i++) {
+    const o = lv * NS + i, x = CURT[k][o], fixed = given[i] || tf >= 1, v = fixed ? x : Math.round(lerp(NOISE[o], x, tf)), r = v * 3;
+    const a = fixed ? (x > 10 ? 235 : clear) : Math.round(lerp(230, x > 10 ? 235 : clear, tf));
+    d.set([LUT[r], LUT[r + 1], LUT[r + 2], a], 4 * o);
+  }
+  C.x.putImageData(im, 0, 0); C.tex.needsUpdate = true;
+}
+// the lines on the floor, and the crossings as vertical lines
+const lineMat = (col) => new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0 });
+const FLOORLINE = LINES.map(([x1, z1, x2, z2]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.003, z1), new THREE.Vector3(x2, 0.003, z2)]), lineMat(0xf0453a)); world.add(l); return l; });
+const XMARK = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([s]) => {
+  // a thin blue post at the crossing, floor to top: the column the new curtain is given
+  const x = lerp(a[0], a[2], s), z = lerp(a[1], a[3], s), l = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, BOX_H * 1.04, 10).translate(x, BOX_H * 0.52, z),
+    new THREE.MeshBasicMaterial({ color: 0x205ea6, transparent: true, opacity: 0, depthWrite: false }));
+  l.renderOrder = 5; world.add(l); return l; }));
+// the cloud: a raymarch of the volume, shown where the nearest curtain is closer than uFill (the nearest-neighbour fill)
+const volTex = new THREE.Data3DTexture(VOL, W, H, L); volTex.format = THREE.RedFormat; volTex.minFilter = volTex.magFilter = THREE.LinearFilter; volTex.unpackAlignment = 1; volTex.needsUpdate = true;
+const DIST = new Uint8Array(W * H); {
+  const segs = LINES.map(([x1, y1, x2, y2]) => [x1 * W, y1 * H, x2 * W, y2 * H]); let mx = 0; const dd = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let b = 1e9; for (const [a1, b1, a2, b2] of segs) { const vx = a2 - a1, vy = b2 - b1, u = clamp(((x + 0.5 - a1) * vx + (y + 0.5 - b1) * vy) / (vx * vx + vy * vy)); b = Math.min(b, Math.hypot(a1 + u * vx - x - 0.5, b1 + u * vy - y - 0.5)); }
+    dd[y * W + x] = b; mx = Math.max(mx, b); }
+  for (let i = 0; i < W * H; i++) DIST[i] = Math.round(255 * dd[i] / mx); }
+const distTex = new THREE.DataTexture(DIST, W, H, THREE.RedFormat); distTex.needsUpdate = true;
+const volMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, glslVersion: THREE.GLSL3,
+  uniforms: { uA: { value: volTex }, uD: { value: distTex }, uFill: { value: 0 }, uAlpha: { value: 0 }, uH: { value: BOX_H },
+    uCamLocal: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(-0.45, 0.85, -0.3).normalize() }, uDark: { value: 0 } },
+  vertexShader: `out vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `precision highp float; precision highp sampler3D;
+    in vec3 vPos; out vec4 fragOut; uniform sampler3D uA; uniform sampler2D uD; uniform float uFill, uAlpha, uH, uDark; uniform vec3 uCamLocal, uSun;
+    float dens(vec3 p){ if (texture(uD, p.xz).r > uFill) return 0.0; return texture(uA, vec3(p.x, p.z, 1.0 - p.y / uH)).r; }
+    void main(){
+      vec3 ro = uCamLocal, rd = normalize(vPos - uCamLocal), inv = 1.0 / rd;
+      vec3 t0 = (vec3(0.0) - ro) * inv, t1 = (vec3(1.0, uH, 1.0) - ro) * inv;
+      vec3 a = min(t0, t1), b = max(t0, t1);
+      float tn = max(max(a.x, a.y), max(a.z, 0.0)), tf = min(min(b.x, b.y), b.z);
+      if (tf <= tn) discard;
+      float dt = uH / 70.0, T = 1.0; vec3 C = vec3(0.0);
+      for (int i = 0; i < 400; i++) {
+        float t = tn + (float(i) + 0.5) * dt; if (t >= tf || T < 0.01) break;
+        vec3 p = ro + rd * t; float g = dens(p);
+        if (g < 0.02) continue;
+        float s = 1.0 - exp(-pow(g, 1.4) * 380.0 * dt), sh = 0.0;
+        for (int j = 1; j <= 5; j++) sh += dens(p + uSun * uH * 0.12 * float(j));
+        float lit = exp(-sh * 2.0);
+        vec3 col = mix(vec3(0.30, 0.36, 0.48), vec3(0.98), lit) * mix(0.8, 1.0, p.y / uH);
+        C += T * s * col; T *= 1.0 - s;
+      }
+      float al = (1.0 - T) * uAlpha; if (al < 0.003) discard;
+      fragOut = vec4(C / max(1.0 - T, 1e-4), al);
+    }`,
+});
+const volBox = new THREE.Mesh(boxGeo, volMat); volBox.renderOrder = 2; world.add(volBox);
+const target = new THREE.Vector3(0.5, BOX_H * 0.4, 0.5);
+function placeCamera(t) {
+  const az = Math.PI / 2 + 0.55 + 0.05 * t, el = 0.6, r = 2.35;
+  camera.position.set(target.x + r * Math.cos(el) * Math.cos(az), target.y + r * Math.sin(el), target.z + r * Math.cos(el) * Math.sin(az));
+  camera.lookAt(target);
+}
+
+// ---------------------------------------------------------------- 2D: image -> encoder -> features (isometric stack) -> U-Net
+const cv = $("cv"), g = cv.getContext("2d");
+const COL = {};
+const readCol = () => { const st = getComputedStyle(document.documentElement); for (const k of ["bg", "ink", "wire", "acc", "tagbg"]) COL[k] = st.getPropertyValue("--" + k).trim();
+  edgeMat.color.set(document.documentElement.dataset.theme === "dark" ? 0xdddddd : 0x000000); };
+readCol(); addEventListener("cw-theme", readCol);
+const IMG = { x: 140, y: 200, s: 170 }, ENC = { x: 330, y: 200, w: 120, h: 64 }, FEAT = { x: 520, y: 200, s: 150 }, NET = { x: 520, y: 470, w: 130, h: 64 };
+const iso = (f, u, v) => { const c = Math.SQRT1_2, px = (u - 0.5) * f.s, py = (v - 0.5) * f.s; return [f.x + c * px - c * py, f.y + 0.5 * (c * px + c * py)]; };
+const ARROW = 56;
+function arrow(x1, y1, x2, y2, a = 1) {
+  if (a <= 0) return;
+  const d = Math.hypot(x2 - x1, y2 - y1); if (d > ARROW) { const k = (d - ARROW) / 2 / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k; x1 += dx; y1 += dy; x2 -= dx; y2 -= dy; }
+  g.globalAlpha = a; g.strokeStyle = COL.wire; g.fillStyle = COL.wire; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  const an = Math.atan2(y2 - y1, x2 - x1), h = 10;
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - h * Math.cos(an - 0.4), y2 - h * Math.sin(an - 0.4)); g.lineTo(x2 - h * Math.cos(an + 0.4), y2 - h * Math.sin(an + 0.4)); g.fill();
+  g.globalAlpha = 1;
+}
+function box(B, a, lit = 0) {
+  if (a <= 0) return;
+  g.globalAlpha = a; g.fillStyle = COL.bg; g.fillRect(B.x - B.w / 2, B.y - B.h / 2, B.w, B.h);
+  if (lit > 0) { g.globalAlpha = a * 0.22 * lit; g.fillStyle = COL.acc; g.fillRect(B.x - B.w / 2, B.y - B.h / 2, B.w, B.h); g.globalAlpha = a; }
+  g.strokeStyle = COL.ink; g.lineWidth = 2; g.strokeRect(B.x - B.w / 2, B.y - B.h / 2, B.w, B.h); g.globalAlpha = 1;
+}
+function label(id, x, y, a, anchor = "left") {
+  const e = $(id); e.style.opacity = a; if (a <= 0) return;
+  const w = anchor === "center" ? e.offsetWidth / 2 : anchor === "right" ? e.offsetWidth : 0;
+  e.style.transform = `translate(${x - w}px, ${y - e.offsetHeight / 2}px)`;
+}
+
+// ---------------------------------------------------------------- one frame
+let capKey = "";
+function frame(t) {
+  g.clearRect(0, 0, 1600, 900);
+  const fadeL = 1 - 0.6 * ease(ramp(t, T.nn[0], T.nn[0] + 0.8));   // the pipeline dims once the 3D takes over
+  const aI = ease(ramp(t, ...T.img)) * fadeL, aE = ease(ramp(t, ...T.enc)) * fadeL, aF = ease(ramp(t, ...T.feat)) * fadeL, aN = ease(ramp(t, ...T.net)) * fadeL;
+  const e = $("img"); e.style.transform = `translate(${IMG.x - IMG.s / 2}px, ${IMG.y - IMG.s / 2}px)`; e.style.width = e.style.height = `${IMG.s}px`; e.style.opacity = aI;
+  label("lImg", IMG.x, IMG.y - IMG.s / 2 - 22, aI, "center");
+  arrow(IMG.x + IMG.s / 2 + 8, IMG.y, ENC.x - ENC.w / 2 - 8, ENC.y, aE); box(ENC, aE); label("lEnc", ENC.x, ENC.y, aE, "center");
+  arrow(ENC.x + ENC.w / 2 + 8, ENC.y, FEAT.x - FEAT.s * Math.SQRT1_2 - 8, FEAT.y, aF);
+  if (aF > 0) {                                                // the features: a stack of sheets, as in the training animation
+    const c = Math.SQRT1_2, [x0, y0] = iso(FEAT, 0, 0);
+    for (let i = 0; i < 7; i++) {
+      const a = aF * ease(ramp(t, T.feat[0] + i * 0.06, T.feat[0] + i * 0.06 + 0.3)); if (a <= 0) continue;
+      g.save(); g.globalAlpha = a; g.transform(c, 0.5 * c, -c, 0.5 * c, x0, y0 + (6 - i) * 5); g.drawImage(featI, 0, 0, FEAT.s, FEAT.s);
+      if (i < 6) { g.fillStyle = `rgba(0,0,0,${0.08 + 0.04 * (6 - i)})`; g.fillRect(0, 0, FEAT.s, FEAT.s); }
+      g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1.2; g.strokeRect(0, 0, FEAT.s, FEAT.s); g.restore();
+    }
+  }
+  label("lFeat", FEAT.x, FEAT.y - FEAT.s * 0.36 - 26, aF, "center");
+  // which curtain is being made: k, its time within its slot
+  let k = -1, ts = 0;
+  if (t >= T.cur(0) && t < T.fast[0]) { k = Math.min(NFIRST - 1, Math.floor((t - T.first) / T.slot)); ts = t - T.cur(k); }
+  const stepU = k >= 0 ? ramp(ts, 0.9, 2.9) : 0;               // the flow, noise -> sample
+  // its line on the features, then the U-Net working
+  if (k >= 0 && aF > 0) {
+    const [x1, y1, x2, y2] = LINES[k], u = ease(ramp(ts, 0, 0.6)), [ax, ay] = iso(FEAT, x1, y1), [bx, by] = iso(FEAT, lerp(x1, x2, u), lerp(y1, y2, u));
+    g.globalAlpha = aF; g.strokeStyle = "#f0453a"; g.lineWidth = 3; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.globalAlpha = 1;
+  }
+  arrow(FEAT.x, FEAT.y + FEAT.s * 0.36 + 14, NET.x, NET.y - NET.h / 2 - 8, aN);
+  const working = k >= 0 && stepU > 0 && stepU < 1 ? 1 - ((stepU * 10) % 1) : (t >= T.fast[0] && t < T.fast[1] ? 0.6 : 0);
+  box(NET, aN, working); label("lNet", NET.x, NET.y, aN, "center");
+  arrow(NET.x + NET.w / 2 + 8, NET.y, 720, NET.y, aN);
+
+  // ---- 3D
+  const aV = ease(ramp(t, ...T.view));
+  floorMat.opacity = aV; edgeMat.opacity = 0.6 * aV;
+  const nn = ease(ramp(t, ...T.nn)), rend = ease(ramp(t, ...T.render));
+  const nFast = t < T.fast[0] ? 0 : Math.round(lerp(NFIRST, NALL, Math.pow(ramp(t, ...T.fast), 1.6)));
+  const curtA = 1 - rend;                                       // the curtains give way to the cloud
+  for (let i = 0; i < NALL; i++) {
+    const C = MESH[i];
+    let a = 0;
+    if (i < NFIRST) {
+      if (k > i || t >= T.fast[0]) { paint(i, 1); a = 1; }
+      else if (k === i) { const s = Math.floor(stepU * 10) / 10; paint(i, s); a = ease(ramp(ts, 0.6, 0.9)); }
+      if (t >= T.fast[0]) a *= lerp(1, 0.55, ramp(t, T.fast[0], T.fast[0] + 1));
+    } else if (i < nFast) { paint(i, 1, 10); a = 0.55; }
+    a *= curtA * (1 - 0.6 * nn); C.m.material.opacity = a; C.m.visible = a > 0.003;
+    const fl = FLOORLINE[i];
+    fl.material.opacity = (i === k ? ease(ramp(ts, 0, 0.6)) : i < NFIRST && (k > i || t >= T.fast[0]) ? 0.5 : i < nFast ? 0.35 : 0) * curtA;
+    fl.material.color.set(i === k ? 0xf0453a : 0x888888); fl.visible = fl.material.opacity > 0.003;
+  }
+  // the crossings of the curtain being made with the earlier ones: its given columns
+  let anyX = 0;
+  XMARK.forEach((ms, j) => ms.forEach((l) => { const a = j === k ? ease(ramp(ts, 0.5, 0.9)) * (1 - ease(ramp(ts, T.slot - 0.4, T.slot))) : 0; l.material.opacity = a; l.visible = a > 0.003; anyX = Math.max(anyX, a); }));
+  label("lGiven", 820, 90, anyX);
+  $("lCount").innerHTML = `curtain ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
+  label("lCount", 1420, 90, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - nn), "left");
+  volMat.uniforms.uFill.value = 0.02 + nn * 1.0; volMat.uniforms.uAlpha.value = ease(ramp(t, T.nn[0], T.nn[0] + 0.4));
+  volBox.visible = volMat.uniforms.uAlpha.value > 0.003;
+  placeCamera(t); world.updateMatrixWorld();
+  volMat.uniforms.uCamLocal.value.copy(camera.position).applyMatrix4(volBox.matrixWorld.clone().invert());
+  renderer.render(scene, camera);
+
+  // caption
+  const cap = CAPS.find(([a, b]) => t >= a && t < b);
+  if ((cap ? cap[2] : "") !== capKey) { capKey = cap ? cap[2] : ""; $("cap").innerHTML = capKey; }
+  $("cap").style.opacity = cap ? Math.min(ramp(t, cap[0], cap[0] + 0.4), 1 - ramp(t, cap[1] - 0.3, cap[1])) : 0;
+}
+
+// ---------------------------------------------------------------- fit and play
+function fit() {
+  const scale = Math.min(innerWidth / 1600, innerHeight / 900), dpr = Math.min(2, scale * devicePixelRatio);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  cv.width = Math.round(1600 * dpr); cv.height = Math.round(900 * dpr); g.setTransform(cv.width / 1600, 0, 0, cv.height / 900, 0, 0);
+  renderer.setPixelRatio(dpr); renderer.setSize(VW, VH, false);
+}
+addEventListener("resize", fit); fit();
+let t = 0, playing = !STILL, last = performance.now(), visible = true;
+if (STILL) t = T.end - 1;
+const qs = new URLSearchParams(location.search), qt = qs.get("t");
+if (qt !== null) { t = +qt; playing = false; }
+if (qs.get("embed") === "scroll") {
+  playing = false; $("pause").hidden = true;
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.8 + clamp(e.data.p) * (T.end - 0.8); });   // the first picture already there
+  parent.postMessage({ cw: "hello" }, "*");
+} else {
+  $("pause").classList.toggle("paused", !playing);
+  document.body.addEventListener("click", () => { playing = !playing; $("pause").classList.toggle("paused", !playing); });
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing && visible) { t += dt; if (t > T.end) t = 0; }
+  if (visible) frame(t);
+  requestAnimationFrame(loop);
+}
+new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
