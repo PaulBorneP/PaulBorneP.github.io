@@ -91,22 +91,18 @@ thead th { font-weight: 600; color: var(--ink); }
 thead tr:last-child th { border-bottom: 1px solid var(--line); }
 thead tr:first-child th { border-bottom: 0; padding-bottom: 0; font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: 0.04em; }
 tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft); }
-.radar-wrap { position: relative; max-width: 720px; margin: 8px auto 0; }
-#radar { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font); }
-.radar-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; font-size: 14px; color: var(--text); margin-bottom: 4px; }
-.radar-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
-.radar-legend line { stroke-width: 2.5; }
-:root { --cw-ser: #257de0; --base-ser: #8c8c8c; }
-:root[data-theme=dark] { --cw-ser: #338ced; --base-ser: #7a7a7a; }
-.lg.cw line, .ser.cw { stroke: var(--cw-ser); } .lg.ccic line, .lg.icn line, .lg.fdl line, .ser.base { stroke: var(--base-ser); }
-.lg.icn line, .ser.icn { stroke-dasharray: 7 5; } .lg.fdl line, .ser.fdl { stroke-dasharray: 2 4; }
-.ser { fill: none; stroke-width: 2; stroke-linejoin: round; } .ser.cw { stroke-width: 2.5; fill: var(--cw-ser); fill-opacity: 0.12; }
-.ring { fill: none; stroke: var(--soft); stroke-width: 1; } .spoke { stroke: var(--soft); stroke-width: 1; }
-.axlab { fill: var(--text); font-size: 13px; font-weight: 600; } .axlab .u { fill: var(--dim); font-weight: 500; font-size: 11.5px; }
-.pt { stroke: var(--panel); stroke-width: 2; } .pt.cw { fill: var(--cw-ser); } .pt.base { fill: var(--base-ser); }
-.hit { fill: transparent; cursor: default; }
-.radar-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); padding: 5px 9px; font-size: 13px; color: var(--text); white-space: nowrap; transform: translate(-50%, -115%); }
-.radar-tip b { color: var(--ink); }
+.bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 26px; margin: 14px 0 4px; }
+@media (max-width: 860px) { .bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:root { --s-fdl: #ec4647; --s-icn: #00b894; --s-ccic: #f2a600; --s-cw: #257de0; }
+:root[data-theme=dark] { --s-fdl: #eb6263; --s-icn: #00a888; --s-ccic: #d28e05; --s-cw: #338ced; }
+.bp h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); } .bp h3 span { color: var(--dim); font-weight: 500; }
+.bp .row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; height: 22px; font-size: 13px; color: var(--text); }
+.bp .row + .row { margin-top: 2px; }
+.bp .track { position: relative; height: 14px; }
+.bp .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+.bp .val { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 6px; font-size: 12.5px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bp .best { font-weight: 700; color: var(--ink); }
+.bp .row.cw { font-weight: 700; color: var(--ink); }
 .radar-table { margin-top: 8px; font-size: 14px; } .radar-table summary { cursor: pointer; color: var(--dim); }
 .note { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
 
@@ -287,17 +283,8 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
     <div class="stat"><div class="k">CRPS</div><div class="v">on par</div><div class="d">2.5 vs 2.5 mg/m³</div></div>
     <div class="stat"><div class="k">KID</div><div class="v good">5–8× lower</div><div class="d">3.8 vs 26.1 (×10⁻³)</div></div>
   </div>
-  <div class="radar-wrap">
-    <div class="radar-legend" aria-hidden="true">
-      <span class="lg cw"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>CloudWeaver</span>
-      <span class="lg ccic"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>CCIC</span>
-      <span class="lg icn"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>ICN</span>
-      <span class="lg fdl"><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5"/></svg>FDL</span>
-    </div>
-    <svg id="radar" viewBox="-330 -265 660 530" role="img" aria-label="FDL test set: CloudWeaver against FDL, ICN and CCIC on eight metrics, each scaled so that the best method reaches the outer ring"></svg>
-    <div class="radar-tip" id="radarTip" hidden></div>
-  </div>
-  <p class="note">FDL test set. Each axis is scaled so that the best method reaches the outer ring: best error ÷ error, or score ÷ best score. Hover a point for its value; the numbers are below.</p>
+  <div class="bars" id="bars" role="img" aria-label="FDL test set: eight metrics, one small bar chart each, FDL, ICN, CCIC and CloudWeaver"></div>
+  <p class="note">FDL test set, from the paper's main and geometry tables. ↓: lower is better, ↑: higher is better; the best value of each panel is in bold.</p>
   <details class="radar-table"><summary>Show the numbers</summary>
     <div class="tablewrap"><table id="radarTable"></table></div>
   </details>
@@ -665,41 +652,25 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 })();
 </script>
 <script>
-// Results: a spider chart of the FDL test set (the paper's main and geometry tables), each axis scaled so that the best
-// method reaches the outer ring; the same numbers in a table
-{ const M = ["FDL", "ICN", "CCIC", "CloudWeaver"], KEY = { FDL: "fdl", ICN: "icn", CCIC: "ccic", CloudWeaver: "cw" };
+// Results: one small bar chart per metric (FDL test set: the paper's main and geometry tables), the same four methods
+// in the same order and colours in each; the values on the bars; the same numbers in a table
+{ const M = ["FDL", "ICN", "CCIC", "CloudWeaver"], C = ["fdl", "icn", "ccic", "cw"];
   const AX = [   // name, unit, lower is better, values in the order of M
     ["IWC RMSE", "mg/m³", true, [49.5, 47.9, 45.6, 47.0]], ["IWC CRPS", "mg/m³", true, [3.4, 3.4, 2.5, 2.5]],
     ["KID", "×10⁻³", true, [46.5, 29.4, 26.1, 3.8]], ["Column IoU", "%", false, [51.9, 77.8, 80.4, 78.9]],
     ["Voxel IoU", "%", false, [26.6, 64.4, 53.2, 62.8]], ["Thickness MAE", "km", true, [3.7, 0.5, 0.9, 0.5]],
-    ["Top MAE", "km", true, [5.4, 1.3, 1.4, 1.2]], ["Base MAE", "km", true, [3.9, 1.1, 1.2, 1.1]]];
-  const svg = document.getElementById("radar"), tip = document.getElementById("radarTip"), NS = "http://www.w3.org/2000/svg", R = 200, n = AX.length;
-  const el = (t, a, p = svg) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
-  const ang = (k) => -Math.PI / 2 + k * 2 * Math.PI / n, pt = (k, r) => [r * Math.cos(ang(k)), r * Math.sin(ang(k))];
-  const score = (ax, v) => { const best = ax[2] ? Math.min(...ax[3]) : Math.max(...ax[3]); return ax[2] ? best / v : v / best; };
-  for (const f of [0.25, 0.5, 0.75, 1]) el("polygon", { class: "ring", points: AX.map((_, k) => pt(k, R * f).join(",")).join(" ") });
-  AX.forEach((ax, k) => {
-    el("line", { class: "spoke", x1: 0, y1: 0, x2: pt(k, R)[0], y2: pt(k, R)[1] });
-    const [x, y] = pt(k, R + 26), c = Math.cos(ang(k)), t = el("text", { class: "axlab", x, y: y + 4, "text-anchor": Math.abs(c) < 0.2 ? "middle" : c > 0 ? "start" : "end" });
-    t.textContent = ax[0] + " "; const u = el("tspan", { class: "u" }, t); u.textContent = (ax[2] ? "↓ " : "↑ ") + ax[1];
-  });
-  const order = [0, 1, 2, 3];                                   // CloudWeaver drawn last, on top
-  for (const m of order) {
-    const key = KEY[M[m]], cls = m === 3 ? "cw" : "base " + key;
-    el("polygon", { class: "ser " + cls, points: AX.map((ax, k) => pt(k, R * score(ax, ax[3][m])).join(",")).join(" ") });
-  }
-  for (const m of order) AX.forEach((ax, k) => {
-    const [x, y] = pt(k, R * score(ax, ax[3][m]));
-    el("circle", { class: "pt " + (m === 3 ? "cw" : "base"), cx: x, cy: y, r: m === 3 ? 4.5 : 3.5 });
-    const h = el("circle", { class: "hit", cx: x, cy: y, r: 11 });
-    h.addEventListener("pointerenter", () => { const r = svg.getBoundingClientRect(), s = r.width / 660;
-      tip.innerHTML = `<b>${M[m]}</b> · ${ax[0]}: ${ax[3][m]} ${ax[1]}`; tip.hidden = false;
-      tip.style.left = `${(x + 330) * s}px`; tip.style.top = `${(y + 265) * s + 30}px`; });
-    h.addEventListener("pointerleave", () => { tip.hidden = true; });
-  });
+    ["Cloud-top MAE", "km", true, [5.4, 1.3, 1.4, 1.2]], ["Cloud-base MAE", "km", true, [3.9, 1.1, 1.2, 1.1]]];
+  const host = document.getElementById("bars");
+  host.innerHTML = AX.map(([name, unit, low, v]) => {
+    const mx = Math.max(...v), best = low ? Math.min(...v) : Math.max(...v);
+    return `<div class="bp"><h3>${name} ${low ? "↓" : "↑"} <span>${unit}</span></h3>` + M.map((m, k) =>
+      `<div class="row ${C[k]}" title="${m} · ${name}: ${v[k]} ${unit}"><span>${m}</span><div class="track">`
+      + `<div class="fill" style="width:${(v[k] / mx * 78).toFixed(1)}%;background:var(--s-${C[k]})"></div>`
+      + `<span class="val${v[k] === best ? " best" : ""}" style="left:${(v[k] / mx * 78).toFixed(1)}%">${v[k].toFixed(1)}</span></div></div>`).join("") + "</div>";
+  }).join("");
   const tb = document.getElementById("radarTable");
   tb.innerHTML = `<thead><tr><th>Method</th>${AX.map((a) => `<th>${a[0]} ${a[2] ? "↓" : "↑"}<br><span style="font-weight:500">${a[1]}</span></th>`).join("")}</tr></thead><tbody>`
-    + M.map((name, m) => `<tr${m === 3 ? ' class="ours"' : ""}><td>${name}</td>${AX.map((a) => `<td>${a[3][m]}</td>`).join("")}</tr>`).join("") + "</tbody>"; }
+    + M.map((name, m) => `<tr${m === 3 ? ' class="ours"' : ""}><td>${name}</td>${AX.map((a) => `<td>${a[3][m].toFixed(1)}</td>`).join("")}</tr>`).join("") + "</tbody>"; }
 </script>
 </body>
 </html>

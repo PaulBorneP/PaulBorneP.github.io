@@ -743,7 +743,8 @@ body.scroll #stage { touch-action: pan-y; }
     const release = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) endInteract(); };
     stage.addEventListener("pointerup", release); stage.addEventListener("pointercancel", release);
     stage.addEventListener("contextmenu", (e) => e.preventDefault());
-    stage.addEventListener("wheel", (e) => { if (SCROLL || HERO) return; e.preventDefault(); startInteract(); cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(e.deltaY * 0.0012))); redraw(); endInteract(); }, { passive: false });
+    // the wheel zooms; in the page (hero, through time) only with Shift held, the plain wheel scrolling the page
+    stage.addEventListener("wheel", (e) => { if ((SCROLL || HERO) && !e.shiftKey) return; e.preventDefault(); startInteract(); const d = e.deltaY || e.deltaX; cam.dist = Math.max(0.6, Math.min(6, cam.dist * Math.exp(d * 0.0012))); redraw(); endInteract(); }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (notice.open || (e.target.closest && e.target.closest("input"))) return;
       if (mode === "series" && SER) {
