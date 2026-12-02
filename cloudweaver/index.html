@@ -108,15 +108,12 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-:root[data-anim=video] section.anim-sec { height: auto !important; }   /* video mode: the animations play in place */
-:root[data-anim=video] section.vid-sec { height: auto !important; }
 :root[data-anim=video] .m-scroll, :root[data-anim=scroll] .m-video { display: none; }
-.scrub { display: block; width: min(100%, calc((100svh - 60px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
+.scrub { display: block; width: min(100%, calc((100svh - 100px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
-:root[data-anim=video] section.vid-sec .sticky { position: static; }
-:root[data-anim=video] section.anim-sec .sticky { position: static; height: auto; padding: 24px 0; }
-:root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 60px) * 16 / 9)); }
+:root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: 200vh !important; }   /* video mode: pinned while it plays, as in scroll mode, for one screen of scrolling */
+:root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 100px) * 16 / 9)); }   /* room for its slider */
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
@@ -596,44 +593,17 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
-  // video mode: the two figures' clocks; a loop over, the seed figure moves on to the through-time one (it follows directly)
+  // video mode: the two figures' clocks
   (function tick() {
     if (VIDEO()) for (const s of [sec, tsec]) {
       if (!onScreen(s)) { delete clk[s.id]; continue; }
       if (!clk[s.id]) clk[s.id] = { t0: performance.now() };
-      if ((performance.now() - clk[s.id].t0) / 1000 > DUR[s.id]) {
-        clk[s.id].t0 = performance.now();
-        const r = s.getBoundingClientRect(), next = s.nextElementSibling;
-        if (r.top < innerHeight * 0.3 && r.bottom > innerHeight * 0.7 && next && next.classList.contains("vid-sec")) next.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      if ((performance.now() - clk[s.id].t0) / 1000 > DUR[s.id]) clk[s.id].t0 = performance.now();   // loops
       if (s === sec && scene) draw(Math.round(vprog(sec) * (scene.F - 1)));
       if (s === tsec) post();
     }
     requestAnimationFrame(tick);
   })();
-  // video mode: the wheel scrolls slower (a little resistance) while an animation is playing in view; over the
-  // animation itself the wheel is caught by its frame, which passes it on here
-  const DAMP = 0.4, HOLD = 450, HOLD_MS = 1500;              // slowed to 40 %; on arrival, 1.5 s and then 450 px of wheel are held
-  const watched = () => VIDEO() ? [...anims.map((x) => x.sec), sec, tsec].find((s) => { const r = s.getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.5; }) : null;
-  const wheelPx = (e) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-  let held = null, absorbed = 0, heldAt = 0;
-  function wheel(dy) {
-    const s = watched();
-    if (!s) { held = null; scrollBy(0, dy); return; }
-    if (s !== held) { held = s; absorbed = 0; heldAt = performance.now(); s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }   // arrived: into place
-    if (performance.now() - heldAt < HOLD_MS) return;                                                         // a moment to watch,
-    if (absorbed < HOLD) { absorbed += Math.abs(dy); return; }                                                // then a deliberate scroll
-    scrollBy(0, dy * DAMP);
-  }
-  addEventListener("wheel", (e) => { if (e.ctrlKey || !watched()) { held = watched(); return; } e.preventDefault(); wheel(wheelPx(e)); }, { passive: false });
-  addEventListener("message", (e) => { if (e.data && e.data.cw === "wheel" && anims.some((x) => e.source === x.fr.contentWindow)) wheel(e.data.dy); });
-  // video mode: when an animation ends while in view, move on to the next one if it follows directly (no text between)
-  addEventListener("message", (e) => {
-    const a = anims.find((x) => e.source === x.fr.contentWindow); if (!a || !e.data || e.data.cw !== "ended" || document.documentElement.dataset.anim !== "video") return;
-    const r = a.sec.getBoundingClientRect(); if (r.top > innerHeight * 0.3 || r.bottom < innerHeight * 0.7) return;   // not the one being watched
-    const next = a.sec.nextElementSibling;
-    if (next && next.classList.contains("anim-sec")) next.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
 
   let ticking = false;
   addEventListener("scroll", () => {

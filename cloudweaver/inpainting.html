@@ -60,11 +60,6 @@ body.portrait .lbl.p { font-size: 30px; }
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
 
-<script>
-// in the page: the wheel over the animation scrolls the page, at the page's pace (it slows it while an animation plays)
-if (new URLSearchParams(location.search).get("embed") === "scroll")
-  addEventListener("wheel", (e) => { if (e.ctrlKey) return; e.preventDefault(); parent.postMessage({ cw: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1) }, "*"); }, { passive: false });
-</script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const DATA = "data/training/";
@@ -313,7 +308,7 @@ if (qs.get("embed") === "scroll") {
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && visible) { t += dt; if (t > T.end) { t = 0; if (IN_PAGE) parent.postMessage({ cw: "ended" }, "*"); } }   // in the page: it may move on to the next animation
+  if (playing && visible) { t += dt; if (t > T.end) { t = 0; } }
   if (visible) frame(t);
   requestAnimationFrame(loop);
 }
