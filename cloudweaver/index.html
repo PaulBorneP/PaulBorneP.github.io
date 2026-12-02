@@ -95,7 +95,12 @@ tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft)
 
 .viewer { position: relative; height: min(78vh, 720px); min-height: 480px; border: 1px solid var(--line); overflow: hidden; background: var(--panel); }
 .viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.anim { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100svh - 60px) * 16 / 9)); margin: auto; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+.ahead { width: min(100%, calc((100svh - 150px) * 16 / 9)); margin: 0 auto; }   /* a figure's name, above its frame and as wide */
+.ahead.full { width: 100%; }
+section.figsec { width: 100vw; margin-left: calc(50% - 50vw); }   /* as wide as the scroll figures, so all frames line up */
+.ahead h2 { margin: 0 0 6px; }
+.ahead .kick { margin: 0 0 12px; }
+.anim { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100svh - 150px) * 16 / 9)); margin: auto; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
 .anim iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .vlinks { display: flex; justify-content: flex-end; margin-top: 8px; font-size: 14px; }
 
@@ -109,11 +114,10 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 :root[data-anim=video] .m-scroll, :root[data-anim=scroll] .m-video { display: none; }
-.scrub { display: block; width: min(100%, calc((100svh - 100px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
+.scrub { display: block; width: min(100%, calc((100svh - 150px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
 /* video mode: the same tall sections as scroll mode (as much scrolling to the next one), the time on a clock */
-:root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 100px) * 16 / 9)); }   /* room for its slider */
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
@@ -127,7 +131,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .legend .lbar { height: 8px; border: 1px solid var(--line); margin: 2px 0; }
 .legend .ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; }
 .sgrid { min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 28px; align-items: stretch;
-  --sq: clamp(120px, calc((100svh - 340px) / 2), 340px); margin: auto 0; }
+  --sq: clamp(120px, calc((100svh - 400px) / 2), 320px); margin: auto 0; }
 .tops { display: flex; flex-direction: column; gap: 8px; }
 .cap { font-size: 13px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap b { color: var(--ink); font-weight: 600; }
@@ -209,16 +213,17 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 </section>
 
 <!-- the data (data.html): what is observed, a top view and a curtain, and what is wanted, the 3D cloud -->
-<section id="data">
+<section id="data" class="figsec">
   <div class="wide" style="display: block">
-    <h2>Data</h2>
-    <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce what neither gives: the <b>full 3D cloud</b>.</p>
+    <div class="ahead"><h2>Data</h2>
+    <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce what neither gives: the <b>full 3D cloud</b>.</p></div>
     <div class="anim"><iframe id="dataFrame" src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
   </div>
 </section>
 
 <section id="anim" class="scrolly anim-sec" style="height: 810vh">
   <div class="sticky"><div class="wide">
+    <div class="ahead"><h2>Overview</h2></div>
     <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
@@ -232,6 +237,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
 <section id="train" class="scrolly anim-sec" style="height: 870vh">
   <div class="sticky"><div class="wide">
+    <div class="ahead"><h2>Training</h2></div>
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
@@ -250,6 +256,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
 <section id="infer" class="scrolly anim-sec" style="height: 840vh">
   <div class="sticky"><div class="wide">
+    <div class="ahead"><h2>Inference</h2></div>
     <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
@@ -280,14 +287,15 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
 </section>
 
-<section id="seeds" class="scrolly vid-sec" style="height: 630vh">
-  <div class="sticky"><div class="wide"><div class="sframe">
+<section id="seeds" class="scrolly vid-sec" style="height: 420vh">
+  <div class="sticky"><div class="wide">
+    <div class="ahead full"><h2>Same top view, different 3D clouds</h2>
+    <p class="kick"><span class="m-scroll">Scroll to change</span><span class="m-video">Changing</span> the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p></div>
+    <div class="sframe">
     <div class="shead">
-      <h2>Same top view, different 3D clouds</h2>
       <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
       <div class="legends" id="legends"></div>
     </div>
-    <p class="kick"><span class="m-scroll">Scroll to change</span><span class="m-video">Changing</span> the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
     <div class="sgrid">
       <div class="tops">
         <div><div class="cap"><b>Observed</b> 6.2 µm image</div><div class="sq" data-top="obs"><canvas></canvas><svg></svg></div></div>
@@ -303,10 +311,10 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div></div></div>
 </section>
 
-<section id="time" class="scrolly vid-sec" style="height: 600vh">
+<section id="time" class="scrolly vid-sec" style="height: 400vh">
   <div class="sticky"><div class="wide">
-    <div class="shead"><h2>Through time</h2></div>
-    <p class="kick">One generated 3D cloud per satellite image, every 15 minutes.<span class="m-scroll"> Scroll to move through time.</span></p>
+    <div class="ahead full"><h2>Through time</h2>
+    <p class="kick">One generated 3D cloud per satellite image, every 15 minutes.<span class="m-scroll"> Scroll to move through time.</span></p></div>
     <div class="tview"><iframe id="timeFrame" src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time" loading="lazy"></iframe></div>
   </div></div>
 </section>
@@ -499,7 +507,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   // the seed and through-time figures: in video mode their progress runs on a clock (DUR seconds a loop) while on
   // screen, from the start each time they come into view; in scroll mode it follows the scroll
   const VIDEO = () => document.documentElement.dataset.anim === "video";
-  const DUR = { seeds: 26, time: 22 }, clk = {};
+  const DUR = { seeds: 13, time: 11 }, clk = {};
   const onScreen = (s) => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   const vprog = (s) => { if (!VIDEO()) return progress(s); const c = clk[s.id]; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / DUR[s.id]) : 0; };
 
