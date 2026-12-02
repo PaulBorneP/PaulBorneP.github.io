@@ -116,6 +116,7 @@ body.hero #stage { touch-action: pan-y; }   /* on phones a vertical swipe scroll
 body.embed #modes { left: auto; right: 64px; transform: none; align-items: flex-end; }
 body.scroll #serPlay { display: none; }
 body.scroll #serRange { pointer-events: none; }
+body.scroll:not(.anim-scroll) #serRange { pointer-events: auto; }   /* video mode: drag to go back in time */
 body.scroll #stage { touch-action: pan-y; }
 @media (max-width: 720px) {
   #v3dInfo { top: auto; bottom: 74px; left: 14px; max-width: calc(100% - 28px); padding: 6px 10px; }
@@ -695,7 +696,8 @@ body.scroll #stage { touch-action: pan-y; }
       $("bottom").hidden = false; serBar.hidden = true; $("serPick").hidden = true;
       if (savedExag !== null) { $("exag").value = savedExag; savedExag = null; readControls(); setView("teaser"); }
     }
-    serRange.addEventListener("input", () => { if (!SER) return; serStop(); showSeries(+serRange.value); });
+    serRange.addEventListener("input", () => { if (!SER) return; serStop(); showSeries(+serRange.value);
+      if (SCROLL) parent.postMessage({ cw: "seek-time", p: +serRange.value / Math.max(1, SER.scene.n - 1) }, "*"); });   // the page's clock follows
     serPlay.addEventListener("click", () => SER && serToggle());
     let lastRow = DEFAULT_ROW;
     function setMode(m) {

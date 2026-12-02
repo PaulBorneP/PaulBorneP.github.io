@@ -482,6 +482,9 @@ if (SCROLLED) {
   document.body.addEventListener("click", () => { if (mode === "video") playing = !playing; });
   addEventListener("message", (e) => { if (mode === "scroll" && e.data && e.data.cw === "t") t = 0.9 + clamp(e.data.p) * (S.end - 0.9); });
   parent.postMessage({ cw: "hello" }, "*");
+  // video mode: the page's slider under the animation shows where it is and moves it
+  setInterval(() => { if (mode === "video") parent.postMessage({ cw: "time", p: t / S.end }, "*"); }, 120);
+  addEventListener("message", (e) => { if (mode === "video" && e.data && e.data.cw === "seek") t = clamp(e.data.p) * S.end; });
 } else {
   const toggle = () => { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); };
   $("pause").classList.toggle("paused", !playing);

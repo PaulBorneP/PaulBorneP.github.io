@@ -111,6 +111,9 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 :root[data-anim=video] section.anim-sec { height: auto !important; }   /* video mode: the animations play in place */
 :root[data-anim=video] section.vid-sec { height: auto !important; }
 :root[data-anim=video] .m-scroll, :root[data-anim=scroll] .m-video { display: none; }
+.scrub { display: block; width: min(100%, calc((100svh - 60px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
+:root[data-anim=scroll] .scrub { display: none; }
+:root[data-anim=video] #seedBar { cursor: pointer; }
 :root[data-anim=video] section.vid-sec .sticky { position: static; }
 :root[data-anim=video] section.anim-sec .sticky { position: static; height: auto; padding: 24px 0; }
 :root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 60px) * 16 / 9)); }
@@ -211,6 +214,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <section id="anim" class="scrolly anim-sec" style="height: 810vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
+    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
 
@@ -223,6 +227,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <section id="train" class="scrolly anim-sec" style="height: 870vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
+    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
 
@@ -231,6 +236,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <section id="inpaint" class="scrolly anim-sec" style="height: 580vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="inpFrame" src="inpainting.html?embed=scroll" title="CloudWeaver's inpainting training, animated as you scroll"></iframe></div>
+    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
 -->
@@ -239,6 +245,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 <section id="infer" class="scrolly anim-sec" style="height: 940vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
+    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
 
@@ -571,6 +578,21 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   tframe.addEventListener("load", () => { tp = -1; post(); });
   // the method and training animations: each one's time follows the scroll through its section
   const anims = [["anim", "animFrame"], ["train", "trainFrame"], ["infer", "infFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
+  // video mode: the slider under each animation follows it, and dragging it moves the animation
+  for (const a of anims) {
+    a.scrub = a.sec.querySelector(".scrub"); a.drag = false;
+    a.scrub.addEventListener("input", () => { a.drag = true; a.fr.contentWindow.postMessage({ cw: "seek", p: +a.scrub.value / 1000 }, "*"); });
+    a.scrub.addEventListener("change", () => { a.drag = false; });
+  }
+  addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "time" && !a.drag) a.scrub.value = String(Math.round(e.data.p * 1000)); });
+  // the seed figure's bar and the through-time viewer's slider move their clocks
+  const seekClock = (id, p) => { if (VIDEO() && clk[id]) clk[id].t0 = performance.now() - clamp01(p) * DUR[id] * 1000; };
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  { const bar = $("seedBar"); let down = false;
+    const go = (e) => { const r = bar.getBoundingClientRect(); seekClock("seeds", (e.clientX - r.left) / r.width); };
+    bar.addEventListener("pointerdown", (e) => { if (!VIDEO()) return; down = true; bar.setPointerCapture(e.pointerId); go(e); });
+    bar.addEventListener("pointermove", (e) => { if (down) go(e); }); bar.addEventListener("pointerup", () => { down = false; }); }
+  addEventListener("message", (e) => { if (e.source === tframe.contentWindow && e.data && e.data.cw === "seek-time") seekClock("time", e.data.p); });
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
@@ -591,15 +613,16 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   })();
   // video mode: the wheel scrolls slower (a little resistance) while an animation is playing in view; over the
   // animation itself the wheel is caught by its frame, which passes it on here
-  const DAMP = 0.4, HOLD = 450;                               // slowed to 40 %; the first 450 px of wheel on arrival are held
+  const DAMP = 0.4, HOLD = 450, HOLD_MS = 1500;              // slowed to 40 %; on arrival, 1.5 s and then 450 px of wheel are held
   const watched = () => VIDEO() ? [...anims.map((x) => x.sec), sec, tsec].find((s) => { const r = s.getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.5; }) : null;
   const wheelPx = (e) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-  let held = null, absorbed = 0;
+  let held = null, absorbed = 0, heldAt = 0;
   function wheel(dy) {
     const s = watched();
     if (!s) { held = null; scrollBy(0, dy); return; }
-    if (s !== held) { held = s; absorbed = 0; s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }   // arrived: into place
-    if (absorbed < HOLD) { absorbed += Math.abs(dy); return; }                                                // and a moment to watch
+    if (s !== held) { held = s; absorbed = 0; heldAt = performance.now(); s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }   // arrived: into place
+    if (performance.now() - heldAt < HOLD_MS) return;                                                         // a moment to watch,
+    if (absorbed < HOLD) { absorbed += Math.abs(dy); return; }                                                // then a deliberate scroll
     scrollBy(0, dy * DAMP);
   }
   addEventListener("wheel", (e) => { if (e.ctrlKey || !watched()) { held = watched(); return; } e.preventDefault(); wheel(wheelPx(e)); }, { passive: false });

@@ -304,6 +304,9 @@ if (qs.get("embed") === "scroll") {
   document.body.addEventListener("click", () => { if (mode === "video") playing = !playing; });
   addEventListener("message", (e) => { if (mode === "scroll" && e.data && e.data.cw === "t") t = 0.8 + clamp(e.data.p) * (T.end - 0.8); });
   parent.postMessage({ cw: "hello" }, "*");
+  // video mode: the page's slider under the animation shows where it is and moves it
+  setInterval(() => { if (mode === "video") parent.postMessage({ cw: "time", p: t / T.end }, "*"); }, 120);
+  addEventListener("message", (e) => { if (mode === "video" && e.data && e.data.cw === "seek") t = clamp(e.data.p) * T.end; });
 } else {
   $("pause").classList.toggle("paused", !playing);
   document.body.addEventListener("click", () => { playing = !playing; $("pause").classList.toggle("paused", !playing); });
