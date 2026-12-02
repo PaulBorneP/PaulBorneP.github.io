@@ -49,6 +49,8 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 #wires { position: absolute; inset: 0; width: 1600px; height: 900px; overflow: visible; pointer-events: none; }
 #cap { position: absolute; left: 0; right: 0; top: 768px; text-align: center; font-size: 27px; color: var(--ink); }
 #cap b { font-weight: 700; color: var(--strong); }
+.m { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", "DejaVu Serif", serif; font-weight: 400; font-size: 1.12em; }
+.m sub, .m sup { font-size: 0.65em; }
 #head { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-size: 38px; font-weight: 700; letter-spacing: -0.01em; color: var(--strong); opacity: 0; }
 
 #cap .d { color: var(--dim); font-weight: 600; }
@@ -71,13 +73,13 @@ body.portrait .lbl.p { font-size: 30px; }
 <body>
 <div id="stage">
   <svg id="wires" aria-hidden="true"></svg>
-  <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">MSG / SEVIRI · 3 km</div></div>
-  <div class="el sq" id="noise"><canvas id="noiseCv" width="120" height="36"></canvas><div class="tag" id="noiseTag">noise</div></div>
+  <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">top view <span class="m">ℐ</span> · MSG / SEVIRI</div></div>
+  <div class="el sq" id="noise"><canvas id="noiseCv" width="120" height="36"></canvas><div class="tag" id="noiseTag">noise <span class="m">𝒞<sub>0</sub></span></div></div>
   <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
     <span class="f" id="chipF">FDL<small>deterministic</small></span>
     <span class="c" id="chipC" style="opacity:0"><span aria-hidden="true">🧵</span> CloudWeaver<small>generative</small></span></div>
   <div class="el" id="view"><canvas id="gl"></canvas></div>
-  <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed · CloudSat</div></div>
+  <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed curtain <span class="m">𝒞</span> · CloudSat</div></div>
   <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
     <div id="divider" style="display:none"></div>
     <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">FDL</div>
@@ -145,13 +147,15 @@ function kf(list, t) {
   return list[list.length - 1][1];
 }
 const F = (o) => ({ x: 0, y: 0, w: 0, h: 0, o: 0, ...o });
+const GAP = 90, BOXL = 702;                                    // the gap between things; where the volume's left edge sits
 const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })],
-  [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: 185, y: 390, w: 250, h: 250, o: 1 })],
+  [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: BOXL - GAP - 125, y: 390, w: 250, h: 250, o: 1 })],
+  [S.det - 0.2, F({ x: BOXL - GAP - 125, y: 390, w: 250, h: 250, o: 1 })], [S.det + 0.5, F({ x: 185, y: 390, w: 250, h: 250, o: 1 })],
   [S.seven, F({ x: 185, y: 390, w: 250, h: 250, o: 1 })], [S.seven + 0.6, F({ x: 185, y: 390, w: 250, h: 250, o: 0 })]];
-const NOISE = [[S.four + 0.2, F({ x: 515, y: 600, w: 250, h: 76, o: 0 })], [S.four + 1.0, F({ x: 515, y: 580, w: 250, h: 76, o: 1 })],
-  [S.seven, F({ x: 515, y: 580, w: 250, h: 76, o: 1 })], [S.seven + 0.6, F({ x: 515, y: 580, w: 250, h: 76, o: 0 })]];
-const CHIP = [[S.det - 0.1, F({ x: 515, y: 390, w: 212, h: 96, o: 0 })], [S.det + 0.5, F({ x: 515, y: 390, w: 212, h: 96, o: 1 })],
-  [S.seven, F({ x: 515, y: 390, w: 212, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 515, y: 390, w: 212, h: 96, o: 0 })]];
+const NOISE = [[S.four + 0.2, F({ x: 506, y: 586, w: 250, h: 76, o: 0 })], [S.four + 1.0, F({ x: 506, y: 566, w: 250, h: 76, o: 1 })],
+  [S.seven, F({ x: 506, y: 566, w: 250, h: 76, o: 1 })], [S.seven + 0.6, F({ x: 506, y: 566, w: 250, h: 76, o: 0 })]];
+const CHIP = [[S.det - 0.1, F({ x: 506, y: 390, w: 212, h: 96, o: 0 })], [S.det + 0.5, F({ x: 506, y: 390, w: 212, h: 96, o: 1 })],
+  [S.seven, F({ x: 506, y: 390, w: 212, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 506, y: 390, w: 212, h: 96, o: 0 })]];
 const VIEW = [[S.two + 1.0, F({ x: 905, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 905, y: 395, w: 600, h: 560, o: 1 })],
   [S.seven, F({ x: 905, y: 395, w: 600, h: 560, o: 1 })], [S.seven + 0.6, F({ x: 905, y: 395, w: 600, h: 560, o: 0 })]];
 const OBS = [[S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
@@ -247,7 +251,7 @@ const volMat = new THREE.ShaderMaterial({
       vec3 a = min(t0, t1), b = max(t0, t1);
       float tn = max(max(a.x, a.y), max(a.z, 0.0)), tf = min(min(b.x, b.y), b.z);
       if (tf <= tn) discard;
-      float dt = uH / 70.0, T = 1.0; vec3 C = vec3(0.0);
+      float dt = uH / 55.0, T = 1.0; vec3 C = vec3(0.0);
       for (int i = 0; i < 400; i++) {
         float t = tn + (float(i) + 0.5) * dt; if (t >= tf || T < 0.01) break;
         vec3 p = ro + rd * t; float g = dens(p);
@@ -317,9 +321,9 @@ const along = (u) => {
   return { p: P[i].clone().lerp(P[i + 1], w), d: P[A - 1].clone().sub(P[0]).normalize() };
 };
 // seen from the south (a little west of it): the floor in the same orientation as the top-view image
-const target = new THREE.Vector3(0.5, BOX_H * 0.55, 0.5);
+const target = new THREE.Vector3(0.5, BOX_H * 0.55 + 0.12, 0.5);   // raised: CloudSat flies in the frame
 function placeCamera(t) {
-  const az = Math.PI / 2 + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.42, r = 2.75;   // the volume turned 90° clockwise from the west view: the top view's orientation
+  const az = Math.PI / 2 + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.42, r = 3.45;   // the volume turned 90° clockwise from the west view: the top view's orientation
   camera.position.set(target.x + r * Math.cos(el) * Math.cos(az), target.y + r * Math.sin(el), target.z + r * Math.cos(el) * Math.sin(az));
   camera.lookAt(target);
 }
@@ -330,11 +334,11 @@ const mk = (n, a) => { const e = document.createElementNS(NSV, n); for (const k 
 wires.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>`;
 const wire = () => ({ p: mk("line", { stroke: "#555", "stroke-width": 2, "marker-end": "url(#ah)" }), d: mk("rect", { width: 10, height: 10, fill: "#205ea6" }) });
 const Wi = { in: wire(), nz: wire(), out: wire(), direct: wire() };
-// every arrow the same length, centred in its gap (shorter only where the gap is)
-const ARROW = 56;
+// arrows from edge to edge with the same padding at both ends (the layout keeps the gaps equal)
+const PAD = 16;
 function shrink(x1, y1, x2, y2) {
-  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= ARROW) return [x1, y1, x2, y2];
-  const k = (d - ARROW) / 2 / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
+  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= 2 * PAD + 8) return [x1, y1, x2, y2];
+  const k = PAD / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
   return [x1 + dx, y1 + dy, x2 - dx, y2 - dy];
 }
 function setWire(w, x1, y1, x2, y2, o, pulse) {
@@ -346,11 +350,11 @@ function setWire(w, x1, y1, x2, y2, o, pulse) {
 
 // ---------------------------------------------------------------- one frame of the film at time t
 const place = (id, k) => { const e = $(id); e.style.transform = `translate(${k.x - k.w / 2}px, ${k.y - k.h / 2}px)`; e.style.width = `${k.w}px`; e.style.height = `${k.h}px`; e.style.opacity = k.o; return k; };
-let capKey = "", lastSeed = -1;
+let capKey = "", lastSeed = -1, boxOff = -210;
 function frame(t) {
   const B = t >= S.four;
   const im = place("img", kf(IMG, t));
-  const nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
+  const nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", { ...kf(VIEW, t), x: BOXL - boxOff });
   place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
   // the chip: FDL, then CloudWeaver
   const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
@@ -360,7 +364,7 @@ function frame(t) {
   const flick = range(NS - 1).some((i) => t >= R(i + 1) && t < R(i + 1) + 0.5);
   if (flick) drawNoise(Math.floor(t * 30)); else if (seed !== lastSeed) { drawNoise(seed); lastSeed = seed; }
   if (flick) lastSeed = -1;
-  $("noiseTag").textContent = B ? `noise · draw ${seed}` : "noise";
+  $("noiseTag").innerHTML = `noise <span class="m">𝒞<sub>0</sub></span>` + (B ? ` · draw ${seed}` : "");
   // pulses along the wires
   const P1 = (a, b) => (t > a && t < b ? ramp(t, a, b) : -1);
   // the image is encoded once: on a redraw only the noise goes in again
@@ -369,10 +373,11 @@ function frame(t) {
   const pout = B ? Math.max(P1(S.volB[0] - 0.6, S.volB[0]), ...range(NS - 1).map((i) => P1(R(i + 1) + 0.3, R(i + 1) + 0.8)))
     : P1(S.det + 0.9, S.det + 1.4);
   // (the redraws' volume crossfade follows the pulse: R(k) + 0.4 .. + 1.2)
-  setWire(Wi.in, im.x + im.w / 2 + 14, im.y, ch.x - ch.w / 2 - 12, im.y, Math.min(im.o, ch.o), pin);
-  setWire(Wi.nz, ch.x, nz.y - nz.h / 2 - 12, ch.x, ch.y + ch.h / 2 + 12, Math.min(nz.o, ch.o), pnz);   // from under the box
-  setWire(Wi.out, ch.x + ch.w / 2 + 14, ch.y, vw.x - vw.w / 2 + 80, ch.y, Math.min(ch.o, vw.o), pout);
-  setWire(Wi.direct, im.x + im.w / 2 + 14, im.y, vw.x - vw.w / 2 + 80, im.y, Math.min(im.o, vw.o, 1 - ch.o), -1);   // steps 1-2: no box yet
+  const volL = vw.x - vw.w / 2 + 300 + boxOff;                 // the volume's left edge, on the stage
+  setWire(Wi.in, im.x + im.w / 2, im.y, ch.x - ch.w / 2, im.y, Math.min(im.o, ch.o), pin);
+  setWire(Wi.nz, ch.x, nz.y - nz.h / 2, ch.x, ch.y + ch.h / 2, Math.min(nz.o, ch.o), pnz);   // from under the box
+  setWire(Wi.out, ch.x + ch.w / 2, ch.y, volL, ch.y, Math.min(ch.o, vw.o), pout);
+  setWire(Wi.direct, im.x + im.w / 2, im.y, volL, im.y, Math.min(im.o, vw.o, 1 - ch.o), -1);   // steps 1-2: no box yet
 
   // the volume on show
   let volA = 1, volB = 1, mix = 0, alpha;
@@ -440,7 +445,10 @@ function frame(t) {
       cone.visible = true; cone.position.set(p.x, 0.002, p.z); cone.scale.set(1, SAT_Y - 0.03, 1); cone.material.opacity = 0.22 * beam.material.opacity;
       if (sat) { sat.visible = true; sat.position.set(p.x, SAT_Y, p.z); sat.rotation.y = Math.atan2(d.x, d.z); for (const mm of satMats) mm.opacity = fade; }
     } else { beam.visible = cone.visible = false; if (sat) sat.visible = false; }
-    placeCamera(t); world.updateMatrixWorld();
+    placeCamera(t); world.updateMatrixWorld(); camera.updateMatrixWorld();
+    // where the box's left edge falls in the view (canvas px): the view is placed so that it sits one gap after the arrow
+    let mn = 1e9; for (const x of [0, 1]) for (const y of [0, BOX_H]) for (const z of [0, 1]) { const v = new THREE.Vector3(x, y, z).project(camera); mn = Math.min(mn, (v.x + 1) / 2 * 600); }
+    boxOff = mn - 300;
     u.uCamLocal.value.copy(camera.position).applyMatrix4(box.matrixWorld.clone().invert());
     renderer.render(scene, camera);
   }
@@ -456,7 +464,7 @@ function fit() {
   for (const id of ["head", "cap"]) { const e = document.getElementById(id); if (e) (portrait ? document.body : $("stage")).appendChild(e); }
   scale = Math.min(innerWidth / 1600, innerHeight / 900);
   $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
-  renderer.setPixelRatio(Math.min(2, scale * devicePixelRatio)); renderer.setSize(600, 560, false);
+  renderer.setPixelRatio(Math.min(1.5, scale * devicePixelRatio)); renderer.setSize(600, 560, false);
 }
 addEventListener("resize", fit); fit();
 let t = 0, playing = !STILL, last = performance.now(), visible = true;
