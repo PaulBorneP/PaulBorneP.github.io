@@ -14,6 +14,9 @@
   const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
     root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  // the animations: video (default) or scroll, the reader's choice (the hero viewer's button)
+  const anim = () => { let m = null; try { m = localStorage.getItem("cw-anim"); } catch (e) {} root.dataset.anim = m === "scroll" ? "scroll" : "video"; };
+  anim(); addEventListener("storage", (e) => { if (e.key === "cw-anim") anim(); }); addEventListener("message", (e) => { if (e.data && e.data.cw === "anim-mode") anim(); });
   window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
 </script>
 <style>
@@ -105,6 +108,9 @@ footer { margin-top: 56px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:root[data-anim=video] section.anim-sec { height: auto !important; }   /* video mode: the animations play in place */
+:root[data-anim=video] section.anim-sec .sticky { position: static; height: auto; padding: 24px 0; }
+:root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 60px) * 16 / 9)); }
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
@@ -145,6 +151,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   .kick { font-size: 14.5px; }
 }
 @media (max-width: 700px) {
+  .anim { aspect-ratio: auto; width: 100%; height: calc((100vw - 24px) * 9 / 16 + 120px); }   /* the animations: the picture, its captions under it */
   body { font-size: 16px; }
   .hero { padding: 12px 12px 0; }
   .title { padding: 16px; }
@@ -198,7 +205,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
 </section>
 
-<section id="anim" class="scrolly" style="height: 810vh">
+<section id="anim" class="scrolly anim-sec" style="height: 810vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
   </div></div>
@@ -210,21 +217,21 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 </section>
 
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
-<section id="train" class="scrolly" style="height: 870vh">
+<section id="train" class="scrolly anim-sec" style="height: 870vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
   </div></div>
 </section>
 
 <!-- inpainting animation (inpainting.html): how given columns enter training, on a real inpainting run of the same scene -->
-<section id="inpaint" class="scrolly" style="height: 580vh">
+<section id="inpaint" class="scrolly anim-sec" style="height: 580vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="inpFrame" src="inpainting.html?embed=scroll" title="CloudWeaver's inpainting training, animated as you scroll"></iframe></div>
   </div></div>
 </section>
 
 <!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
-<section id="infer" class="scrolly" style="height: 940vh">
+<section id="infer" class="scrolly anim-sec" style="height: 940vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
   </div></div>
@@ -556,6 +563,13 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
+  // video mode: when an animation ends while in view, move on to the next one if it follows directly (no text between)
+  addEventListener("message", (e) => {
+    const a = anims.find((x) => e.source === x.fr.contentWindow); if (!a || !e.data || e.data.cw !== "ended" || document.documentElement.dataset.anim !== "video") return;
+    const r = a.sec.getBoundingClientRect(); if (r.top > innerHeight * 0.3 || r.bottom < innerHeight * 0.7) return;   // not the one being watched
+    const next = a.sec.nextElementSibling;
+    if (next && next.classList.contains("anim-sec")) next.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   let ticking = false;
   addEventListener("scroll", () => {

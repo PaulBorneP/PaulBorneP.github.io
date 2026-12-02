@@ -60,6 +60,12 @@ body:hover #pause, #pause:focus-visible { opacity: 1; }
 #pause[hidden] { display: none; }
 #pause svg { width: 12px; height: 12px; }
 #pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
+/* phones: the picture at full width on top, the titles and captions under it at reading size */
+body.portrait #stage { top: calc(100vw * 9 / 32); }
+body.portrait #head { position: fixed; left: 12px; right: 12px; top: calc(100vw * 9 / 16 + 10px); font-size: 18px; line-height: 1.25; }
+body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; font-size: 15px; line-height: 1.35; }
+body.portrait .lbl, body.portrait .tag { font-size: 26px; }
+body.portrait .lbl.p { font-size: 30px; }
 </style>
 </head>
 <body>
@@ -443,6 +449,11 @@ function frame(t) {
 // ---------------------------------------------------------------- fit the stage, play
 let scale = 1;
 function fit() {
+  // a narrow, tall frame (phones): the titles and captions leave the 1600 x 900 picture for the space around it,
+  // at reading size, and the labels in the picture grow
+  const portrait = innerHeight > innerWidth * 0.75;
+  document.body.classList.toggle("portrait", portrait);
+  for (const id of ["head", "cap"]) { const e = document.getElementById(id); if (e) (portrait ? document.body : $("stage")).appendChild(e); }
   scale = Math.min(innerWidth / 1600, innerHeight / 900);
   $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
   renderer.setPixelRatio(Math.min(2, scale * devicePixelRatio)); renderer.setSize(600, 560, false);
@@ -450,13 +461,21 @@ function fit() {
 addEventListener("resize", fit); fit();
 let t = 0, playing = !STILL, last = performance.now(), visible = true;
 if (STILL) t = S.seven + 3;
+const IN_PAGE = new URLSearchParams(location.search).get("embed") === "scroll";
 const qs = new URLSearchParams(location.search), qt = qs.get("t");             // ?t=seconds holds that time (screenshots)
 if (qt !== null) { t = +qt; playing = false; }
 // ?embed=scroll (the project page): the page's scroll sets the time, postMessage {cw: "t", p: 0 .. 1}
 const SCROLLED = qs.get("embed") === "scroll";
 if (SCROLLED) {
-  playing = false; $("pause").hidden = true; document.body.style.cursor = "default";
-  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.9 + clamp(e.data.p) * (S.end - 0.9); });   // the first picture already there at the top of the section
+  // the reader's choice for the page's animations (saved, set by the viewer's button): video (the default) plays on a
+  // loop while on screen, a click pauses it; scroll: the page's scroll sets the time
+  $("pause").hidden = true;
+  const animMode = () => { try { return localStorage.getItem("cw-anim") === "scroll" ? "scroll" : "video"; } catch (e) { return "video"; } };
+  let mode = animMode();
+  const setMode = () => { mode = animMode(); playing = mode === "video" && !STILL; document.body.style.cursor = mode === "video" ? "pointer" : "default"; };
+  setMode(); addEventListener("storage", (e) => { if (e.key === "cw-anim") setMode(); });
+  document.body.addEventListener("click", () => { if (mode === "video") playing = !playing; });
+  addEventListener("message", (e) => { if (mode === "scroll" && e.data && e.data.cw === "t") t = 0.9 + clamp(e.data.p) * (S.end - 0.9); });
   parent.postMessage({ cw: "hello" }, "*");
 } else {
   const toggle = () => { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); };
@@ -465,11 +484,12 @@ if (SCROLLED) {
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && visible) { t += dt; if (t > S.end) t = 0; }
+  if (playing && visible) { t += dt; if (t > S.end) { t = 0; if (IN_PAGE) parent.postMessage({ cw: "ended" }, "*"); } }   // in the page: it may move on to the next animation
   if (visible) frame(t);
   requestAnimationFrame(loop);
 }
-new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+// on screen again (video mode): from the start
+new IntersectionObserver((es) => { const v = es[0].isIntersecting; if (v && !visible && IN_PAGE && playing) t = 0; visible = v; }).observe(document.body);
 requestAnimationFrame(loop);
 // for recording a video (frames captured one by one): draw time s now; ready once the satellite has loaded
 window.cwSeek = (s) => { t = s; playing = false; frame(t); };

@@ -41,6 +41,12 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
   background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
 body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
 #pause svg { width: 12px; height: 12px; } #pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
+/* phones: the picture at full width on top, the titles and captions under it at reading size */
+body.portrait #stage { top: calc(100vw * 9 / 32); }
+body.portrait #head { position: fixed; left: 12px; right: 12px; top: calc(100vw * 9 / 16 + 10px); font-size: 18px; line-height: 1.25; }
+body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; font-size: 15px; line-height: 1.35; }
+body.portrait .lbl, body.portrait .tag { font-size: 26px; }
+body.portrait .lbl.p { font-size: 30px; }
 </style>
 </head>
 <body>
@@ -435,6 +441,11 @@ function frame(t) {
 // ---------------------------------------------------------------- fit and play
 let scale = 1;
 function fit() {
+  // a narrow, tall frame (phones): the titles and captions leave the 1600 x 900 picture for the space around it,
+  // at reading size, and the labels in the picture grow
+  const portrait = innerHeight > innerWidth * 0.75;
+  document.body.classList.toggle("portrait", portrait);
+  for (const id of ["head", "cap"]) { const e = document.getElementById(id); if (e) (portrait ? document.body : $("stage")).appendChild(e); }
   scale = Math.min(innerWidth / 1600, innerHeight / 900);
   $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
   renderer.setPixelRatio(Math.min(2, scale * devicePixelRatio)); renderer.setSize(1600, 900, false);
@@ -444,11 +455,19 @@ function fit() {
 addEventListener("resize", fit); fit();
 let t = 0, playing = !STILL, last = performance.now(), visible = true;
 if (STILL) t = T.stepsEnd + 0.5;
+const IN_PAGE = new URLSearchParams(location.search).get("embed") === "scroll";
 const qs = new URLSearchParams(location.search), qt = qs.get("t");
 if (qt !== null) { t = +qt; playing = false; }
 if (qs.get("embed") === "scroll") {
-  playing = false; $("pause").hidden = true;
-  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.7 + clamp(e.data.p) * (T.end - 0.7); });   // the first picture already there at the top of the section
+  // the reader's choice for the page's animations (saved, set by the viewer's button): video (the default) plays on a
+  // loop while on screen, a click pauses it; scroll: the page's scroll sets the time
+  $("pause").hidden = true;
+  const animMode = () => { try { return localStorage.getItem("cw-anim") === "scroll" ? "scroll" : "video"; } catch (e) { return "video"; } };
+  let mode = animMode();
+  const setMode = () => { mode = animMode(); playing = mode === "video" && !STILL; document.body.style.cursor = mode === "video" ? "pointer" : "default"; };
+  setMode(); addEventListener("storage", (e) => { if (e.key === "cw-anim") setMode(); });
+  document.body.addEventListener("click", () => { if (mode === "video") playing = !playing; });
+  addEventListener("message", (e) => { if (mode === "scroll" && e.data && e.data.cw === "t") t = 0.7 + clamp(e.data.p) * (T.end - 0.7); });
   parent.postMessage({ cw: "hello" }, "*");
 } else {
   $("pause").classList.toggle("paused", !playing);
@@ -456,11 +475,12 @@ if (qs.get("embed") === "scroll") {
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && visible) { t += dt; if (t > T.end) t = 0; }
+  if (playing && visible) { t += dt; if (t > T.end) { t = 0; if (IN_PAGE) parent.postMessage({ cw: "ended" }, "*"); } }   // in the page: it may move on to the next animation
   if (visible) frame(t);
   requestAnimationFrame(loop);
 }
-new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+// on screen again (video mode): from the start
+new IntersectionObserver((es) => { const v = es[0].isIntersecting; if (v && !visible && IN_PAGE && playing) t = 0; visible = v; }).observe(document.body);
 requestAnimationFrame(loop);
 window.cwSeek = (s) => { t = s; playing = false; frame(t); }; window.cwReady = () => !!sat; window.cwEnd = T.end;
 </script>
