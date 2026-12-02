@@ -133,7 +133,15 @@ function label(id, x, y, a, anchor = "left") {
   const w = anchor === "center" ? e.offsetWidth / 2 : anchor === "right" ? e.offsetWidth : 0;
   e.style.transform = `translate(${x - w}px, ${y - e.offsetHeight / 2}px)`;
 }
+// every arrow the same length, centred in its gap (shorter only where the gap is)
+const ARROW = 56;
+function shrink(x1, y1, x2, y2) {
+  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= ARROW) return [x1, y1, x2, y2];
+  const k = (d - ARROW) / 2 / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
+  return [x1 + dx, y1 + dy, x2 - dx, y2 - dy];
+}
 function arrow(x1, y1, x2, y2, a = 1, w = 2) {
+  [x1, y1, x2, y2] = shrink(x1, y1, x2, y2);
   if (a <= 0) return;
   g.globalAlpha = a; g.strokeStyle = COL.wire; g.fillStyle = COL.wire; g.lineWidth = w;
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();

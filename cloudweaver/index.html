@@ -197,7 +197,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
 </section>
 
-<section id="anim" class="scrolly" style="height: 540vh">
+<section id="anim" class="scrolly" style="height: 810vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
   </div></div>
@@ -209,20 +209,20 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 </section>
 
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
-<section id="train" class="scrolly" style="height: 580vh">
+<section id="train" class="scrolly" style="height: 870vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
   </div></div>
 </section>
 
 <!-- inpainting animation (inpainting.html): how given columns enter training, on a real inpainting run of the same scene -->
-<section id="inpaint" class="scrolly" style="height: 390vh">
+<section id="inpaint" class="scrolly" style="height: 580vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="inpFrame" src="inpainting.html?embed=scroll" title="CloudWeaver's inpainting training, animated as you scroll"></iframe></div>
   </div></div>
 </section>
 
-<section id="seeds" class="scrolly" style="height: 420vh">
+<section id="seeds" class="scrolly" style="height: 630vh">
   <div class="sticky"><div class="wide">
     <div class="shead">
       <h2>Same top view, different 3D clouds</h2>
@@ -269,7 +269,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div>
   <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
 </section>
-<section id="time" class="scrolly" style="height: 400vh">
+<section id="time" class="scrolly" style="height: 600vh">
   <div class="sticky"><div class="wide">
     <div class="shead"><h2>Through time</h2></div>
     <p class="kick">One generated 3D cloud per satellite image, every 15 minutes. Scroll to move through time.</p>

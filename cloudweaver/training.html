@@ -198,7 +198,15 @@ function cube(x, y, s, face, a = 1, edge = null) {             // a small cube: 
   if (edge) { g.strokeStyle = edge; g.lineWidth = 1.6; g.strokeRect(x - s / 2, y - s / 2, s, s); }
   g.globalAlpha = 1;
 }
+// every arrow the same length, centred in its gap (shorter only where the gap is)
+const ARROW = 56;
+function shrink(x1, y1, x2, y2) {
+  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= ARROW) return [x1, y1, x2, y2];
+  const k = (d - ARROW) / 2 / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
+  return [x1 + dx, y1 + dy, x2 - dx, y2 - dy];
+}
 function arrow(x1, y1, x2, y2, col, a = 1, w = 2.2, dash = null) {
+  if (!dash) [x1, y1, x2, y2] = shrink(x1, y1, x2, y2);
   if (a <= 0) return;
   g.globalAlpha = a; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w; g.setLineDash(dash || []);
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
@@ -206,7 +214,7 @@ function arrow(x1, y1, x2, y2, col, a = 1, w = 2.2, dash = null) {
   g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - h * Math.cos(an - 0.4), y2 - h * Math.sin(an - 0.4)); g.lineTo(x2 - h * Math.cos(an + 0.4), y2 - h * Math.sin(an + 0.4)); g.fill();
   g.globalAlpha = 1;
 }
-function pulse(x1, y1, x2, y2, u, col) { if (u <= 0 || u >= 1) return; const v = ease(u); g.fillStyle = col; g.fillRect(lerp(x1, x2, v) - 5, lerp(y1, y2, v) - 5, 10, 10); }
+function pulse(x1, y1, x2, y2, u, col) { if (u <= 0 || u >= 1) return; [x1, y1, x2, y2] = shrink(x1, y1, x2, y2); const v = ease(u); g.fillStyle = col; g.fillRect(lerp(x1, x2, v) - 5, lerp(y1, y2, v) - 5, 10, 10); }
 function box(x, y, w, h, a) {                                    // a network: an outlined box, as on the page
   if (a <= 0) return;
   g.globalAlpha = a; g.fillStyle = COL.bg; g.fillRect(x - w / 2, y - h / 2, w, h); g.strokeStyle = COL.ink; g.lineWidth = 2; g.strokeRect(x - w / 2, y - h / 2, w, h);
