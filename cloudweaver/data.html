@@ -112,15 +112,16 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.4));
 const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-1, 2, 1); scene.add(sun);
 const BOX_H = MV.L * MV.level_km * 12 / (MV.grid * 3);          // x12 vertical exaggeration, side = 256 px x 3 km
 // each panel turned a quarter so that CloudSat's track (north-south) runs across the picture, facing us
-const GAP = 1.75, G = [-GAP, 0, GAP].map((x) => { const o = new THREE.Group(), g = new THREE.Group(); o.position.x = x; o.rotation.y = Math.PI / 2; g.position.set(-0.5, 0, -0.5); o.add(g); scene.add(o); return g; });
+// each panel turned 45 degrees, seen from the front and above with an orthographic camera: isometric diamonds in a row
+const GAP = 1.75, G = [-GAP, 0, GAP].map((x) => { const o = new THREE.Group(), g = new THREE.Group(); o.position.x = x; o.rotation.y = Math.PI / 2 + Math.PI / 4; g.position.set(-0.5, 0, -0.5); o.add(g); scene.add(o); return g; });
 const topTex = new THREE.Texture(topI); topTex.colorSpace = THREE.SRGBColorSpace; topTex.needsUpdate = true;
 const floor = (o) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), new THREE.MeshBasicMaterial({ map: topTex, transparent: true, opacity: o }));
 const boxGeo = new THREE.BoxGeometry(1, BOX_H, 1).translate(0.5, BOX_H / 2, 0.5);
 const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
-// 1 the top view
-G[0].add(floor(1));
+// 1 the top view (each panel in the volume's box)
+G[0].add(floor(1)); G[0].add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat));
 // 2 the observed curtain, standing on its track over a faint top view
-G[1].add(floor(0.25));
+G[1].add(floor(0.25)); G[1].add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat));
 const track = MT.xs.map((x, i) => [(x + 0.5) / MT.grid, (MT.ys[i] + 0.5) / MT.grid]);
 const [p0, p1] = [track[0], track[track.length - 1]];
 { const A = MT.A, L = MT.L, { v } = pixels(tgtI), c = Object.assign(document.createElement("canvas"), { width: A, height: L }), x = c.getContext("2d"), im = x.createImageData(A, L);
@@ -189,7 +190,7 @@ function label(id, [x, y], dy = 0) { const e = $(id); e.style.transform = `trans
 
 // ---------------------------------------------------------------- one frame
 function frame(t) {
-  const az = Math.PI / 2, el = 0.62, r = 8, tg = new THREE.Vector3(0, 0.42, 0);   // a fixed view, straight from the front, orthographic
+  const az = Math.PI / 2, el = Math.atan(Math.SQRT1_2), r = 8, tg = new THREE.Vector3(0, 0.45, 0);   // a fixed isometric view (35.3 degrees above), orthographic
   camera.position.set(tg.x + r * Math.cos(el) * Math.cos(az), tg.y + r * Math.sin(el), tg.z + r * Math.cos(el) * Math.sin(az)); camera.lookAt(tg);
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
   if (msg) msg.children[0].rotation.x = t * 0.8;                 // spin-stabilised, as MSG is: about the drum's axis
