@@ -79,7 +79,7 @@ tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft)
 
 .viewer { position: relative; height: min(78vh, 720px); min-height: 480px; border: 1px solid var(--line); overflow: hidden; background: #fff; }
 .viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.anim { position: relative; aspect-ratio: 16 / 9; margin: 4px 0 22px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.anim { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc((100svh - 60px) * 16 / 9)); margin: auto; overflow: hidden; background: #fff; border: 1px solid var(--line); }
 .anim iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .vlinks { display: flex; justify-content: flex-end; margin-top: 8px; font-size: 14px; }
 
@@ -182,7 +182,12 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
   <!-- method animation (method.html): image -> FDL (deterministic) -> blurry 3D, read along the CloudSat track;
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
-  <div class="anim" style="margin-top: 18px"><iframe src="method.html" title="Deterministic baseline versus CloudWeaver, animated" loading="lazy"></iframe></div>
+</section>
+
+<section id="anim" class="scrolly" style="height: 420vh">
+  <div class="sticky"><div class="wide">
+    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="Deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
+  </div></div>
 </section>
 
 <section id="method">
@@ -513,11 +518,17 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   let tp = -1;
   const post = () => { const p = progress(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
   tframe.addEventListener("load", () => { tp = -1; post(); });
+  // the method animation: its time follows the scroll through its section
+  const asec = $("anim"), aframe = $("animFrame");
+  let ap = -1;
+  const postA = () => { const p = progress(asec); if (Math.abs(p - ap) > 1e-4 && aframe.contentWindow) { ap = p; aframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
+  aframe.addEventListener("load", () => { ap = -1; postA(); });
+  addEventListener("message", (e) => { if (e.source === aframe.contentWindow && e.data && e.data.cw === "hello") { ap = -1; postA(); } });
 
   let ticking = false;
   addEventListener("scroll", () => {
     if (ticking) return; ticking = true;
-    requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(progress(sec) * (scene.F - 1))); post(); });
+    requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(progress(sec) * (scene.F - 1))); post(); postA(); });
   }, { passive: true });
 })();
 </script>

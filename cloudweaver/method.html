@@ -44,6 +44,7 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 #pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #ccc;
   background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
 body:hover #pause, #pause:focus-visible { opacity: 1; }
+#pause[hidden] { display: none; }
 #pause svg { width: 12px; height: 12px; }
 #pause .i-play { display: none; } #pause.paused .i-play { display: block; } #pause.paused .i-pause { display: none; }
 </style>
@@ -98,12 +99,6 @@ S.seven = R(NS - 1) + 3.0; S.eight = S.seven + 6.5; S.end = S.eight + 0.6;
 const SCANS_B = [{ ab: [S.scanB[0], S.scanB[0] + 1.0], sat: false }, ...range(NS - 1).map((i) => ({ ab: [R(i + 1) + 1.2, R(i + 1) + 2.0], sat: false }))];
 
 const CAPS = [
-  [0.4, S.two, `one satellite image, seen from above`],
-  [S.two + 0.3, S.scanA[0], `a <b>deterministic</b> baseline predicts one 3D cloud`],
-  [S.scanA[0], S.four, `read along the satellite track: <b>accurate on average, but blurry</b>`],
-  [S.four + 0.3, S.scanB[0], `<b>CloudWeaver</b> also takes noise`],
-  [S.scanB[0], R(1), `and <b>samples</b> a sharp 3D cloud`],
-  [R(1), S.seven, `new noise, <b>another plausible cloud</b> for the same image`],
   [S.seven + 0.6, S.eight, `similar error, <b>far more realistic</b> structure <span class="d">· KID 5–8× lower</span>`],
 ];
 
@@ -352,8 +347,9 @@ function frame(t) {
     if (!B) drawCurt("curtPred", ROW.fdl, -1, rev);
     else if (si >= 0) drawCurt("curtPred", ROW[`cw${si}`], si > 0 ? ROW[`cw${si - 1}`] : -1, rev);   // over the previous sample
     const sn = Math.max(1, si + 1);
-    $("predTag").className = `tag up ${B ? "cw" : "fdl"}`;
-    $("predTag").textContent = B ? `CloudWeaver · sample ${sn}` : "FDL";
+    const cwTag = t >= S.four + 0.6;                      // FDL's curtain fades out over S.four .. + 0.5 first
+    $("predTag").className = `tag up ${cwTag ? "cw" : "fdl"}`;
+    $("predTag").textContent = cwTag ? `CloudWeaver · sample ${sn}` : "FDL";
     $("predTag").style.display = ""; $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = "none";
   } else {                                                    // the comparison: FDL | CloudWeaver, wiped
     const w = t < S.seven + 1.2 ? 1 : 0.5 + 0.38 * Math.sin((t - S.seven - 1.2) * 1.3);
@@ -404,11 +400,19 @@ function fit() {
 addEventListener("resize", fit); fit();
 let t = 0, playing = !STILL, last = performance.now(), visible = true;
 if (STILL) t = S.seven + 3;
-const qt = new URLSearchParams(location.search).get("t");                    // ?t=seconds holds that time (screenshots)
+const qs = new URLSearchParams(location.search), qt = qs.get("t");             // ?t=seconds holds that time (screenshots)
 if (qt !== null) { t = +qt; playing = false; }
-function toggle() { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); }
-$("pause").classList.toggle("paused", !playing);
-document.body.addEventListener("click", toggle);
+// ?embed=scroll (the project page): the page's scroll sets the time, postMessage {cw: "t", p: 0 .. 1}
+const SCROLLED = qs.get("embed") === "scroll";
+if (SCROLLED) {
+  playing = false; $("pause").hidden = true; document.body.style.cursor = "default";
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = clamp(e.data.p) * S.end; });
+  parent.postMessage({ cw: "hello" }, "*");
+} else {
+  const toggle = () => { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); };
+  $("pause").classList.toggle("paused", !playing);
+  document.body.addEventListener("click", toggle);
+}
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (playing && visible) { t += dt; if (t > S.end) t = 0; }
