@@ -215,7 +215,10 @@ body.scroll #stage { touch-action: pan-y; }
   if (EMBED) document.body.classList.add("embed");
   if (EMBED === "hero") document.body.classList.add("hero");
   if (SCROLL) document.body.classList.add("scroll");
-  if (SCROLL) $("hint").textContent = "Scroll to move through time · drag to rotate";
+  if (SCROLL) {                                               // the page's mode: video (its clock moves the time) or scroll
+    const hint = () => { let m = null; try { m = localStorage.getItem("cw-anim"); } catch (e) {} $("hint").textContent = m === "scroll" ? "Scroll to move through time · drag to rotate" : "Drag to rotate"; };
+    hint(); addEventListener("storage", (e) => { if (e.key === "cw-anim") hint(); });
+  }
   if (HERO) $("hint").textContent = "Drag to rotate · shift-drag to pan";
   const fmtDate = (s) => {
     const d = new Date(s.replace(" ", "T") + "Z");

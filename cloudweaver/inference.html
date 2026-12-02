@@ -66,6 +66,11 @@ body.portrait .lbl.p { font-size: 30px; }
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
 
+<script>
+// in the page: the wheel over the animation scrolls the page, at the page's pace (it slows it while an animation plays)
+if (new URLSearchParams(location.search).get("embed") === "scroll")
+  addEventListener("wheel", (e) => { if (e.ctrlKey) return; e.preventDefault(); parent.postMessage({ cw: "wheel", dy: e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1) }, "*"); }, { passive: false });
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
 </script>

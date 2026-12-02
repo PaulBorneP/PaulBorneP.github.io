@@ -109,6 +109,9 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 :root[data-anim=video] section.anim-sec { height: auto !important; }   /* video mode: the animations play in place */
+:root[data-anim=video] section.vid-sec { height: auto !important; }
+:root[data-anim=video] .m-scroll, :root[data-anim=scroll] .m-video { display: none; }
+:root[data-anim=video] section.vid-sec .sticky { position: static; }
 :root[data-anim=video] section.anim-sec .sticky { position: static; height: auto; padding: 24px 0; }
 :root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 60px) * 16 / 9)); }
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
@@ -223,12 +226,14 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div></div>
 </section>
 
-<!-- inpainting animation (inpainting.html): how given columns enter training, on a real inpainting run of the same scene -->
+<!-- the inpainting animation, out of the page for now:
+( inpainting animation (inpainting.html): how given columns enter training, on a real inpainting run of the same scene )
 <section id="inpaint" class="scrolly anim-sec" style="height: 580vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="inpFrame" src="inpainting.html?embed=scroll" title="CloudWeaver's inpainting training, animated as you scroll"></iframe></div>
   </div></div>
 </section>
+-->
 
 <!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
 <section id="infer" class="scrolly anim-sec" style="height: 940vh">
@@ -262,14 +267,14 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   <p class="note">RMSE and CRPS in mg/m³. KID measures how far the predicted curtains are from the observed ones as a distribution. Full results, including ice particle number concentration, in the paper.</p>
 </section>
 
-<section id="seeds" class="scrolly" style="height: 630vh">
+<section id="seeds" class="scrolly vid-sec" style="height: 630vh">
   <div class="sticky"><div class="wide"><div class="sframe">
     <div class="shead">
       <h2>Same top view, different 3D clouds</h2>
       <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
       <div class="legends" id="legends"></div>
     </div>
-    <p class="kick">Scroll to change the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
+    <p class="kick"><span class="m-scroll">Scroll to change</span><span class="m-video">Changing</span> the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p>
     <div class="sgrid">
       <div class="tops">
         <div><div class="cap"><b>Observed</b> 6.2 µm image</div><div class="sq" data-top="obs"><canvas></canvas><svg></svg></div></div>
@@ -285,10 +290,10 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div></div></div>
 </section>
 
-<section id="time" class="scrolly" style="height: 600vh">
+<section id="time" class="scrolly vid-sec" style="height: 600vh">
   <div class="sticky"><div class="wide">
     <div class="shead"><h2>Through time</h2></div>
-    <p class="kick">One generated 3D cloud per satellite image, every 15 minutes. Scroll to move through time.</p>
+    <p class="kick">One generated 3D cloud per satellite image, every 15 minutes.<span class="m-scroll"> Scroll to move through time.</span></p>
     <div class="tview"><iframe id="timeFrame" src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time" loading="lazy"></iframe></div>
   </div></div>
 </section>
@@ -478,6 +483,12 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 (function () {
   const $ = (id) => document.getElementById(id);
   const progress = (sec) => { const r = sec.getBoundingClientRect(), span = r.height - innerHeight; return span > 0 ? Math.max(0, Math.min(1, -r.top / span)) : 0; };
+  // the seed and through-time figures: in video mode their progress runs on a clock (DUR seconds a loop) while on
+  // screen, from the start each time they come into view; in scroll mode it follows the scroll
+  const VIDEO = () => document.documentElement.dataset.anim === "video";
+  const DUR = { seeds: 26, time: 22 }, clk = {};
+  const onScreen = (s) => { const r = s.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+  const vprog = (s) => { if (!VIDEO()) return progress(s); const c = clk[s.id]; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / DUR[s.id]) : 0; };
 
   // ---------------- seed interpolation
   const sec = $("seeds"), DATA = "data/seeds/", LEVEL_KM = 0.24;
@@ -526,7 +537,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     const ren = new Array(s.F).fill(null);
     scene = s; data = { target, oracle, back, ren }; f = -1;
     track(s); drawTop("obs", obs); drawCurt("target", 0);
-    const fr = () => Math.round(progress(sec) * (s.F - 1));
+    const fr = () => Math.round(vprog(sec) * (s.F - 1));
     ren[0] = await img(R + "r0.webp").catch(() => null);
     for (let i = 1; i < s.F; i++) img(R + `r${i}.webp`).then((im) => { ren[i] = im; if (data && data.ren === ren && f === i) drawTop("ren", im); }).catch(() => {});
     const bar = $("seedBar");
@@ -556,13 +567,43 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   // ---------------- through time: the viewer iframe gets the scroll progress
   const tsec = $("time"), tframe = $("timeFrame");
   let tp = -1;
-  const post = () => { const p = progress(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
+  const post = () => { const p = vprog(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
   tframe.addEventListener("load", () => { tp = -1; post(); });
   // the method and training animations: each one's time follows the scroll through its section
-  const anims = [["anim", "animFrame"], ["train", "trainFrame"], ["inpaint", "inpFrame"], ["infer", "infFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
+  const anims = [["anim", "animFrame"], ["train", "trainFrame"], ["infer", "infFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
+  // video mode: the two figures' clocks; a loop over, the seed figure moves on to the through-time one (it follows directly)
+  (function tick() {
+    if (VIDEO()) for (const s of [sec, tsec]) {
+      if (!onScreen(s)) { delete clk[s.id]; continue; }
+      if (!clk[s.id]) clk[s.id] = { t0: performance.now() };
+      if ((performance.now() - clk[s.id].t0) / 1000 > DUR[s.id]) {
+        clk[s.id].t0 = performance.now();
+        const r = s.getBoundingClientRect(), next = s.nextElementSibling;
+        if (r.top < innerHeight * 0.3 && r.bottom > innerHeight * 0.7 && next && next.classList.contains("vid-sec")) next.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (s === sec && scene) draw(Math.round(vprog(sec) * (scene.F - 1)));
+      if (s === tsec) post();
+    }
+    requestAnimationFrame(tick);
+  })();
+  // video mode: the wheel scrolls slower (a little resistance) while an animation is playing in view; over the
+  // animation itself the wheel is caught by its frame, which passes it on here
+  const DAMP = 0.4, HOLD = 450;                               // slowed to 40 %; the first 450 px of wheel on arrival are held
+  const watched = () => VIDEO() ? [...anims.map((x) => x.sec), sec, tsec].find((s) => { const r = s.getBoundingClientRect(); return r.top < innerHeight * 0.5 && r.bottom > innerHeight * 0.5; }) : null;
+  const wheelPx = (e) => e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  let held = null, absorbed = 0;
+  function wheel(dy) {
+    const s = watched();
+    if (!s) { held = null; scrollBy(0, dy); return; }
+    if (s !== held) { held = s; absorbed = 0; s.scrollIntoView({ behavior: "smooth", block: "start" }); return; }   // arrived: into place
+    if (absorbed < HOLD) { absorbed += Math.abs(dy); return; }                                                // and a moment to watch
+    scrollBy(0, dy * DAMP);
+  }
+  addEventListener("wheel", (e) => { if (e.ctrlKey || !watched()) { held = watched(); return; } e.preventDefault(); wheel(wheelPx(e)); }, { passive: false });
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "wheel" && anims.some((x) => e.source === x.fr.contentWindow)) wheel(e.data.dy); });
   // video mode: when an animation ends while in view, move on to the next one if it follows directly (no text between)
   addEventListener("message", (e) => {
     const a = anims.find((x) => e.source === x.fr.contentWindow); if (!a || !e.data || e.data.cw !== "ended" || document.documentElement.dataset.anim !== "video") return;
@@ -574,7 +615,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   let ticking = false;
   addEventListener("scroll", () => {
     if (ticking) return; ticking = true;
-    requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(progress(sec) * (scene.F - 1))); post(); postA(); });
+    requestAnimationFrame(() => { ticking = false; if (scene) draw(Math.round(vprog(sec) * (scene.F - 1))); post(); postA(); });
   }, { passive: true });
 })();
 </script>
