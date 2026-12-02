@@ -201,19 +201,22 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
 </section>
 
-<section id="anim" class="scrolly" style="height: 420vh">
+<section id="anim" class="scrolly" style="height: 600vh">
   <div class="sticky"><div class="wide">
-    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="Deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
+    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
   </div></div>
 </section>
 
 <section id="method">
   <h2>Method</h2>
   <p>Radar and LiDAR only observe clouds along a one-pixel-wide vertical curtain under the satellite track. CloudWeaver learns a conditional flow-matching model of these curtains given the top-view image, for any line through it. At inference it weaves a full volume from many intersecting curtains, each consistent with the ones already drawn, and fills the remaining gaps.</p>
-  <figure class="narrow">
-    <div class="frame"><img src="img/training.webp" alt="A conditioning network encodes the top view into features, read along a queried track; a flow-matching network turns noise into a vertical curtain conditioned on them." width="1025" height="1075" loading="lazy"></div>
-    <figcaption><b>Training.</b> The top view is encoded once into a feature map, read along the queried track; a flow-matching network turns noise into a curtain conditioned on these features.</figcaption>
-  </figure>
+</section>
+
+<!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
+<section id="train" class="scrolly" style="height: 520vh">
+  <div class="sticky"><div class="wide">
+    <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
+  </div></div>
 </section>
 
 <section id="seeds" class="scrolly" style="height: 420vh">
@@ -536,12 +539,11 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   let tp = -1;
   const post = () => { const p = progress(tsec); if (Math.abs(p - tp) > 1e-4 && tframe.contentWindow) { tp = p; tframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
   tframe.addEventListener("load", () => { tp = -1; post(); });
-  // the method animation: its time follows the scroll through its section
-  const asec = $("anim"), aframe = $("animFrame");
-  let ap = -1;
-  const postA = () => { const p = progress(asec); if (Math.abs(p - ap) > 1e-4 && aframe.contentWindow) { ap = p; aframe.contentWindow.postMessage({ cw: "t", p }, "*"); } };
-  aframe.addEventListener("load", () => { ap = -1; postA(); });
-  addEventListener("message", (e) => { if (e.source === aframe.contentWindow && e.data && e.data.cw === "hello") { ap = -1; postA(); } });
+  // the method and training animations: each one's time follows the scroll through its section
+  const anims = [["anim", "animFrame"], ["train", "trainFrame"]].map(([sid, fid]) => ({ sec: $(sid), fr: $(fid), p: -1 }));
+  const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
+  for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
+  addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
 
   let ticking = false;
   addEventListener("scroll", () => {

@@ -39,15 +39,19 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .tag.obs, .tag.fdl, .tag.cw { color: #fff; }
 .curt canvas { image-rendering: pixelated; }
 #curtObs, #curtPred { background: var(--curt); }
-.chip { display: grid; place-items: center; color: #fff; text-align: center; }
-.chip .bg { position: absolute; inset: 0; }
+@font-face { font-family: "CloudweaverSoft"; src: url("fonts/CloudweaverSoft.otf") format("opentype"); font-display: block; }
+.chip { display: grid; place-items: center; color: var(--strong); text-align: center; }
+.chip .bg { position: absolute; inset: 0; background: var(--bg); border: 2px solid var(--strong); }
 .chip span { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); line-height: 1.15; }
-.chip .f { font-size: 21px; } .chip .f small { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-top: 3px; }
-.chip .c { font-size: 24px; } .chip .c small { display: block; font-size: 13px; font-weight: 500; opacity: .85; margin-top: 4px; }
+.chip .f { font-size: 21px; } .chip .f small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); margin-top: 3px; }
+.chip .c { font: normal 33px/1 "CloudweaverSoft", var(--font); } .chip .c small { display: block; font: 500 13px var(--font); color: var(--dim); margin-top: 4px; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; }
 #wires { position: absolute; inset: 0; width: 1600px; height: 900px; overflow: visible; pointer-events: none; }
 #cap { position: absolute; left: 0; right: 0; top: 806px; text-align: center; font-size: 27px; color: var(--ink); }
 #cap b { font-weight: 700; color: var(--strong); }
+#head { position: absolute; left: 0; right: 0; top: 34px; text-align: center; font-size: 38px; font-weight: 700; letter-spacing: -0.01em; color: var(--strong); opacity: 0; }
+.chip .g { font-size: 22px; }
+#vtag { opacity: 0; }
 #cap .d { color: var(--dim); font-weight: 600; }
 #divider { position: absolute; top: -8px; bottom: -8px; width: 3px; background: var(--strong); transform: translateX(-1.5px); }
 .corner { position: absolute; top: 8px; font-size: 13px; padding: 2px 8px; color: #fff; }
@@ -65,14 +69,16 @@ body:hover #pause, #pause:focus-visible { opacity: 1; }
   <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">MSG / SEVIRI · 3 km</div></div>
   <div class="el sq" id="noise"><canvas id="noiseCv" width="72" height="72"></canvas><div class="tag" id="noiseTag">noise</div></div>
   <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
-    <span class="f" id="chipF">FDL<small>deterministic</small></span>
+    <span class="g" id="chipG">model</span>
+    <span class="f" id="chipF" style="opacity:0">FDL<small>deterministic</small></span>
     <span class="c" id="chipC" style="opacity:0">CloudWeaver<small>generative</small></span></div>
-  <div class="el" id="view"><canvas id="gl"></canvas></div>
+  <div class="el" id="view"><canvas id="gl"></canvas><div class="tag" id="vtag"></div></div>
   <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed · CloudSat</div></div>
   <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
     <div id="divider" style="display:none"></div>
     <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">FDL</div>
     <div class="corner" id="cornerR" style="right:8px;background:var(--cw);display:none">CloudWeaver</div></div>
+  <div id="head"></div>
   <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
@@ -97,12 +103,18 @@ const range = (n) => Array.from({ length: n }, (_, i) => i);
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------------------------------------------------------------- the timeline (seconds)
-// 1 the image · 2 FDL predicts a 3D cloud · 3 the satellite reads it: blurry · 4 FDL becomes CloudWeaver, noise
-// joins · 5 a sharp sample, read the same way · 6 new noise, new clouds: the volume and its curtain change in place
-// (the satellite flew once; the curtain is the same track read in the new cloud) · 7 the two curtains, wiped
-const NS = 4;
-const R = (k) => 15.4 + (k - 1) * 2.7;                         // k-th redraw of the noise, k = 1 .. NS-1
-const S = { two: 2.4, scanA: [5.6, 9.2], four: 10.4, volB: [12.2, 12.9], scanB: [13.1, 16.1] };
+// 1 a model turns the image into a 3D cloud · 2 many 3D clouds fit the same top view: CloudWeaver's NM members
+// one after the other · 3 the model is a deterministic baseline (FDL): one blurry cloud, the satellite reads it
+// · 4 FDL becomes CloudWeaver, noise joins: a sharp sample, read the same way; new noise, new clouds: the volume
+// and its curtain change in place (the satellite flew once; the curtain is the same track read in the new cloud)
+// · 5 the two curtains, wiped
+const NS = 4, NM = 10;                                       // redraws read along the track; members shown in 2
+const S = { two: 2.4, many: 6.4, step: 1.0 };
+S.det = S.many + 0.5 + (NM - 1) * S.step + 1.0;
+S.scanA = [S.det + 2.4, S.det + 6.0]; S.four = S.det + 7.4;
+S.volB = [S.four + 1.8, S.four + 2.5]; S.scanB = [S.four + 2.7, S.four + 5.7];
+const R = (k) => S.four + 5.0 + (k - 1) * 2.7;               // k-th redraw of the noise, k = 1 .. NS-1
+const MEMB = (i) => S.many + 0.5 + (i - 1) * S.step;          // i-th change of member in 2, i = 1 .. NM-1
 S.seven = R(NS - 1) + 3.0; S.eight = S.seven + 6.5; S.end = S.eight + 0.6;
 // the satellite flies once, over FDL's cloud, drawing the track's curtain as it goes. CloudWeaver's samples are
 // then read along that same curtain, fast and without it (the same overpass, read in each new cloud)
@@ -110,6 +122,13 @@ const SCANS_B = [{ ab: [S.scanB[0], S.scanB[0] + 1.0], sat: false }, ...range(NS
 
 const CAPS = [
   [S.seven + 0.6, S.eight, `similar error, <b>far more realistic</b> structure <span class="d">· KID 5–8× lower</span>`],
+];
+const HEADS = [
+  [0.2, S.many, "Generating 3D clouds from a single image"],
+  [S.many, S.det, "A difficult problem: different 3D clouds can produce the same top view"],
+  [S.det, S.four, "2D deterministic baselines generate blurry outputs"],
+  [S.four, S.seven, "We instead sample the space of possible predictions"],
+  [S.seven, S.end + 1, "Much better realism"],
 ];
 
 // keyframes: [time, {x, y, w, h, o}] in stage pixels (x, y: centre), eased between
@@ -124,13 +143,11 @@ function kf(list, t) {
 const F = (o) => ({ x: 0, y: 0, w: 0, h: 0, o: 0, ...o });
 const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })],
   [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })],
-  [S.four, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })], [S.four + 0.9, F({ x: 230, y: 270, w: 210, h: 210, o: 1 })],
-  [S.seven, F({ x: 230, y: 270, w: 210, h: 210, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 270, w: 210, h: 210, o: 0 })]];
-const NOISE = [[S.four + 0.2, F({ x: 230, y: 560, w: 210, h: 210, o: 0 })], [S.four + 1.0, F({ x: 230, y: 540, w: 210, h: 210, o: 1 })],
-  [S.seven, F({ x: 230, y: 540, w: 210, h: 210, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 540, w: 210, h: 210, o: 0 })]];
-const CHIP = [[S.two + 0.6, F({ x: 500, y: 390, w: 150, h: 66, o: 0 })], [S.two + 1.1, F({ x: 500, y: 390, w: 150, h: 66, o: 1 })],
-  [S.four + 0.1, F({ x: 500, y: 390, w: 150, h: 66, o: 1 })], [S.four + 1.0, F({ x: 505, y: 405, w: 190, h: 350, o: 1 })],
-  [S.seven, F({ x: 505, y: 405, w: 190, h: 350, o: 1 })], [S.seven + 0.6, F({ x: 505, y: 405, w: 190, h: 350, o: 0 })]];
+  [S.seven, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 390, w: 250, h: 250, o: 0 })]];
+const NOISE = [[S.four + 0.2, F({ x: 500, y: 640, w: 150, h: 150, o: 0 })], [S.four + 1.0, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })],
+  [S.seven, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 620, w: 150, h: 150, o: 0 })]];
+const CHIP = [[S.two + 0.6, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })], [S.two + 1.1, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })],
+  [S.seven, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })]];
 const VIEW = [[S.two + 1.0, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })],
   [S.seven, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })], [S.seven + 0.6, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })]];
 const OBS = [[S.scanA[0] - 0.4, F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
@@ -153,11 +170,11 @@ function pixels(i) {
 }
 const M = await (await fetch(U(DATA + "scene.json"))).json();
 const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
-const VOLS = ["fdl", ...range(NS).map((k) => `cw${k}`)];
+const VOLS = ["fdl", ...range(NM).map((k) => `cw${k}`)];
 $("topImg").src = U(DATA + "topview.png");
 const [curtImg, topTex, ...volImgs] = await Promise.all([img(U(DATA + "curtains.png")), img(U(DATA + "topview.png")), ...VOLS.map((v) => img(U(DATA + v + ".png")))]);
 const CURT = pixels(curtImg), L = M.L, A = M.A;
-const ROW = { obs: 0, fdl: 1 }; range(NS).forEach((k) => (ROW[`cw${k}`] = 2 + k));
+const ROW = { obs: 0, fdl: 1 }; range(NM).forEach((k) => (ROW[`cw${k}`] = 2 + k));
 
 // ---------------------------------------------------------------- curtains: each column from row `left` before
 // the split (how far the reading has got), row `right` after it
@@ -291,10 +308,10 @@ const along = (u) => {
   const f = u * (A - 1), i = clamp(Math.floor(f), 0, A - 2), w = f - i;
   return { p: P[i].clone().lerp(P[i + 1], w), d: P[A - 1].clone().sub(P[0]).normalize() };
 };
-// from the west, a little south: the track runs left (north) to right (south), like the curtains
+// seen from the south (a little west of it): the floor in the same orientation as the top-view image
 const target = new THREE.Vector3(0.5, BOX_H * 0.55, 0.5);
 function placeCamera(t) {
-  const az = Math.PI + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.55, r = 2.75;
+  const az = Math.PI / 2 + 0.35 + 0.12 * Math.sin(t * 0.2), el = 0.55, r = 2.75;   // the volume turned 90° clockwise from the west view: the top view's orientation
   camera.position.set(target.x + r * Math.cos(el) * Math.cos(az), target.y + r * Math.sin(el), target.z + r * Math.cos(el) * Math.sin(az));
   camera.lookAt(target);
 }
@@ -319,8 +336,9 @@ function frame(t) {
   const im = place("img", kf(IMG, t)), nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", kf(VIEW, t));
   place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
   // the chip: FDL, then CloudWeaver
-  const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
-  $("chipBg").style.background = m > 0.5 ? "var(--cw)" : "var(--fdl)"; $("chipF").style.opacity = 1 - ramp(m, 0, 0.5); $("chipC").style.opacity = ramp(m, 0.5, 1);
+  const g = ease(ramp(t, S.det, S.det + 0.8)), m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
+  $("chipG").style.opacity = 1 - ramp(g, 0, 0.5);
+  $("chipF").style.opacity = Math.min(ramp(g, 0.5, 1), 1 - ramp(m, 0, 0.5)); $("chipC").style.opacity = ramp(m, 0.5, 1);
   // noise: a new draw at each redraw (seed k), flickering while it is redrawn
   let seed = 1; for (let k = 1; k < NS; k++) if (t >= R(k)) seed = k + 1;
   const flick = range(NS - 1).some((i) => t >= R(i + 1) && t < R(i + 1) + 0.5);
@@ -330,18 +348,23 @@ function frame(t) {
   // pulses along the wires
   const P1 = (a, b) => (t > a && t < b ? ramp(t, a, b) : -1);
   // the image is encoded once: on a redraw only the noise goes in again
-  const pin = B ? P1(S.four + 1.3, S.four + 2.0) : P1(S.two + 1.2, S.two + 1.9);
+  const pin = B ? P1(S.four + 1.3, S.four + 2.0) : Math.max(P1(S.two + 1.2, S.two + 1.9), P1(S.det + 0.2, S.det + 0.8));
   const pnz = B ? Math.max(pin, ...range(NS - 1).map((i) => P1(R(i + 1), R(i + 1) + 0.5))) : -1;
-  const pout = B ? Math.max(P1(S.volB[0] - 0.6, S.volB[0]), ...range(NS - 1).map((i) => P1(R(i + 1) + 0.3, R(i + 1) + 0.8))) : P1(S.two + 1.8, S.two + 2.5);
+  const pout = B ? Math.max(P1(S.volB[0] - 0.6, S.volB[0]), ...range(NS - 1).map((i) => P1(R(i + 1) + 0.3, R(i + 1) + 0.8)))
+    : Math.max(P1(S.two + 1.8, S.two + 2.5), ...range(NM - 1).map((i) => P1(MEMB(i + 1) - 0.45, MEMB(i + 1))), P1(S.det + 0.7, S.det + 1.3));
   // (the redraws' volume crossfade follows the pulse: R(k) + 0.4 .. + 1.2)
   setWire(Wi.in, im.x + im.w / 2 + 14, im.y, ch.x - ch.w / 2 - 12, im.y, Math.min(im.o, ch.o), pin);
-  setWire(Wi.nz, nz.x + nz.w / 2 + 14, nz.y, ch.x - ch.w / 2 - 12, nz.y, Math.min(nz.o, ch.o), pnz);
+  setWire(Wi.nz, ch.x, nz.y - nz.h / 2 - 12, ch.x, ch.y + ch.h / 2 + 12, Math.min(nz.o, ch.o), pnz);   // from under the box
   setWire(Wi.out, ch.x + ch.w / 2 + 14, ch.y, vw.x - vw.w / 2 + 70, ch.y, Math.min(ch.o, vw.o), pout);
 
   // the volume on show
-  let volA = 0, volB = 0, mix = 0, alpha;
-  if (!B) alpha = ease(ramp(t, S.two + 2.2, S.two + 3.0));
-  else if (t < S.volB[0]) alpha = 1 - ease(ramp(t, S.four, S.four + 0.6));
+  let volA = 1, volB = 1, mix = 0, alpha, memb = 1;
+  if (!B) {
+    alpha = ease(ramp(t, S.two + 2.2, S.two + 3.0));
+    for (let i = 1; i < NM; i++) { const a = MEMB(i); if (t >= a) { volA = i; volB = i + 1; mix = ease(ramp(t, a, a + 0.5)); memb = mix > 0.5 ? i + 1 : i; } }
+    if (t >= S.det + 1.0) { volA = NM; volB = 0; mix = ease(ramp(t, S.det + 1.0, S.det + 1.8)); }
+  }
+  else if (t < S.volB[0]) { volA = volB = 0; alpha = 1 - ease(ramp(t, S.four, S.four + 0.6)); }
   else {
     alpha = ease(ramp(t, ...S.volB)); volA = volB = 1;
     for (let k = 1; k < NS; k++) { const a = R(k) + 0.4; if (t >= a) { volA = k; volB = k + 1; mix = ease(ramp(t, a, a + 0.8)); } }
@@ -372,7 +395,12 @@ function frame(t) {
     $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = on ? "" : "none";
     $("divider").style.left = `${w * 100}%`;
   }
-  // caption and title
+  $("vtag").textContent = `possible 3D cloud ${memb} / ${NM}`;
+  $("vtag").style.opacity = Math.min(ramp(t, S.many + 0.2, S.many + 0.6), 1 - ramp(t, S.det - 0.4, S.det));
+  const hd = HEADS.find(([a, b]) => t >= a && t < b);
+  if ((hd ? hd[2] : "") !== $("head").textContent) $("head").textContent = hd ? hd[2] : "";
+  $("head").style.opacity = hd ? Math.min(ramp(t, hd[0], hd[0] + 0.4), 1 - ramp(t, hd[1] - 0.3, hd[1])) : 0;
+  // caption
   const cap = CAPS.find(([a, b]) => t >= a && t < b);
   const key = cap ? cap[2] : "";
   if (key !== capKey) { capKey = key; $("cap").innerHTML = key; }
