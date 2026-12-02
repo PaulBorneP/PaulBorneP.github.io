@@ -10,10 +10,10 @@
      Data: knitflow's exploration/flow_matching/chords/site_training_anim_data.py -> data/training/.
      ?embed=scroll: the page's scroll sets the time (postMessage {cw: "t", p}); ?t=seconds holds a time. -->
 <script>
-// light or dark: the reader's choice (saved, shared with the embedded viewer and animation) else the system setting
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation), dark by default
 (() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
-    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
+    root.dataset.theme = t === "dark" || t === "light" ? t : "dark"; dispatchEvent(new Event("cw-theme")); };
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
   window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
 </script>

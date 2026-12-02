@@ -9,10 +9,10 @@
 <meta property="og:image" content="img/teaser.webp">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><text x='0' y='32' font-size='32'>🧵</text></svg>">
 <script>
-// light or dark: the reader's choice (saved, shared with the embedded viewer and animation) else the system setting
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation), dark by default
 (() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
-    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
+    root.dataset.theme = t === "dark" || t === "light" ? t : "dark"; dispatchEvent(new Event("cw-theme")); };
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
   // the animations: video (default) or scroll, the reader's choice (the hero viewer's button)
   const anim = () => { let m = null; try { m = localStorage.getItem("cw-anim"); } catch (e) {} root.dataset.anim = m === "scroll" ? "scroll" : "video"; };
@@ -112,7 +112,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .scrub { display: block; width: min(100%, calc((100svh - 100px) * 16 / 9)); margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
-:root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: 200vh !important; }   /* video mode: pinned while it plays, as in scroll mode, for one screen of scrolling */
+/* video mode: the same tall sections as scroll mode (as much scrolling to the next one), the time on a clock */
 :root[data-anim=video] section.anim-sec .anim { width: min(100%, calc((100svh - 100px) * 16 / 9)); }   /* room for its slider */
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
@@ -593,6 +593,16 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const postA = () => { for (const a of anims) { const p = progress(a.sec); if (Math.abs(p - a.p) > 1e-4 && a.fr.contentWindow) { a.p = p; a.fr.contentWindow.postMessage({ cw: "t", p }, "*"); } } };
   for (const a of anims) a.fr.addEventListener("load", () => { a.p = -1; postA(); });
   addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "hello") { a.p = -1; postA(); } });
+  // the arrow keys: right to the next animated figure, left to the previous (not while a slider or text field has the keys)
+  addEventListener("keydown", (e) => {
+    if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    const secs = [...document.querySelectorAll("section.anim-sec, section.vid-sec")], y = scrollY + 4;
+    const tops = secs.map((s) => s.getBoundingClientRect().top + scrollY);
+    const k = e.key === "ArrowRight" ? tops.findIndex((t) => t > y) : tops.map((t, j) => [t, j]).filter(([t]) => t < y - 8).map(([, j]) => j).pop();
+    if (k === undefined || k < 0) return;
+    e.preventDefault(); scrollTo({ top: tops[k], behavior: "smooth" });
+  });
   // video mode: the two figures' clocks
   (function tick() {
     if (VIDEO()) for (const s of [sec, tsec]) {
