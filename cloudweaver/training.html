@@ -37,6 +37,8 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .lbl .sw { display: inline-block; width: 11px; height: 11px; margin-right: 7px; vertical-align: -1px; }
 #cap { position: absolute; left: 0; right: 0; top: 868px; transform: translateY(-50%); text-align: center; font-size: 24px; font-weight: 600; color: var(--ink); opacity: 0; }
 #cap b { font-weight: 700; color: var(--strong); }
+.m { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", "DejaVu Serif", serif; font-weight: 400; font-size: 1.12em; }
+.m sub, .m sup { font-size: 0.65em; }
 #pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--dim);
   background: transparent; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
 body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
@@ -59,17 +61,17 @@ body.portrait .lbl.p { font-size: 30px; }
   <canvas id="cv" width="1600" height="900"></canvas>
   <canvas id="gl"></canvas>
   <svg id="front"></svg>
-  <div class="lbl" id="lImg">MSG / SEVIRI · top view</div>
-  <div class="lbl p" id="lCond">encoder</div>
-  <div class="lbl" id="lFeat">features <span class="d">· 256 × 256 × 80</span></div>
-  <div class="lbl" id="lMask">CloudSat track</div>
-  <div class="lbl" id="lTok">tokens <span class="d">· one per along-track pixel</span></div>
+  <div class="lbl" id="lImg">top view <span class="m">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
+  <div class="lbl p" id="lCond">encoder <span class="m">φ<sup>cond</sup></span></div>
+  <div class="lbl" id="lFeat">features <span class="m">ℱ</span> <span class="d">· 256 × 256 × 80</span></div>
+  <div class="lbl" id="lMask">CloudSat track <span class="m">ℳ</span></div>
+  <div class="lbl" id="lTok">tokens <span class="m">𝒯<sub>ℳ</sub></span> <span class="d">· one per along-track pixel</span></div>
   <div class="lbl" id="lRope"><span class="sw" style="background:#8a63d2"></span>+ position along the track <span class="d">(RoPE)</span></div>
-  <div class="lbl" id="lC0">noise</div>
-  <div class="lbl" id="lFlow">U-Net</div>
-  <div class="lbl" id="lC1">predicted clean curtain</div>
+  <div class="lbl" id="lC0">noise <span class="m">𝒞<sub>0</sub></span></div>
+  <div class="lbl" id="lFlow">U-Net <span class="m">φ<sup>flow</sup></span></div>
+  <div class="lbl" id="lC1">predicted clean curtain <span class="m">φ<sup>flow</sup>(𝒞<sub>t</sub>)</span></div>
   <div class="lbl p" id="lStep"></div>
-  <div class="lbl p" id="lN">× N steps</div>
+  <div class="lbl p" id="lN">× <span class="m">N</span></div>
   <div class="lbl" id="lLat">U-Net features <span class="d">· height × along-track</span></div>
   <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ the same position along the track <span class="d">on each column</span></div>
   <div class="lbl" id="lX">cross-attention <span class="d">· all tokens → each block</span></div>
@@ -157,7 +159,9 @@ function drawState(id, k, src = TRAJ) {
 }
 
 // ---------------------------------------------------------------- layout (stage px)
-const IMG = { x: 430, y: 335, s: 210 }, COND = { x: 725, y: 335 }, FEAT = { x: 1040, y: 335, s: 210 };
+const SLAB_D = 9 * 5 * 1.6 / 1.6;                               // the stack's depth under the top sheet (9 sheets, 5 px apart)
+const LGAP = 90, COND_W = 180, IMG = { x: 430, y: 335, s: 210 }, COND = { x: 430 + 105 + LGAP + COND_W / 2, y: 335 };
+const FEAT = { x: COND.x + COND_W / 2 + LGAP + 210 * Math.SQRT1_2, y: 335, s: 210 };   // the diamond's half width: s / sqrt 2
 const K = 33, TOKY = 550, CUBE = 11, GAP = 2.2;                   // tokens: one per 8 along-track pixels, drawn
 const tokIdx = range(K).map((k) => Math.round(k * (A - 1) / (K - 1)));
 const tokX = (k, cx) => cx - (K * (CUBE + GAP)) / 2 + k * (CUBE + GAP) + CUBE / 2;
@@ -168,6 +172,7 @@ const DEC_Y = 705, C0 = { x: 250, w: 290, h: 92 }, C1 = { x: 1350, w: 290, h: 92
 const BLOCKS = [[104, 44], [74, 30], [48, 19], [30, 11], [48, 19], [74, 30], [104, 44]];   // the U-Net's features: along-track x height, an hourglass
 const BGAP = 36, BX0 = 800 - (BLOCKS.reduce((s, b) => s + b[0], 0) + BGAP * (BLOCKS.length - 1)) / 2;
 const blockX = (i) => BX0 + BLOCKS.slice(0, i).reduce((s, b) => s + b[0] + BGAP, 0) + BLOCKS[i][0] / 2;
+C0.x = BX0 - LGAP - C0.w / 2; C1.x = blockX(6) + BLOCKS[6][0] / 2 + LGAP + C1.w / 2;   // one gap either side of the U-Net
 const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 20, ch: 15 };
 
 // the top view and the feature map lie flat, in isometric view: turned 45 degrees in their plane, rows halved.
@@ -204,15 +209,15 @@ function cube(x, y, s, face, a = 1, edge = null) {             // a small cube: 
   if (edge) { g.strokeStyle = edge; g.lineWidth = 1.6; g.strokeRect(x - s / 2, y - s / 2, s, s); }
   g.globalAlpha = 1;
 }
-// every arrow the same length, centred in its gap (shorter only where the gap is)
-const ARROW = 56;
-function shrink(x1, y1, x2, y2) {
-  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= ARROW) return [x1, y1, x2, y2];
-  const k = (d - ARROW) / 2 / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
+// arrows from edge to edge with the same padding at both ends (the layout keeps the gaps equal)
+const PAD = 16;
+function shrink(x1, y1, x2, y2, pad = PAD) {
+  const d = Math.hypot(x2 - x1, y2 - y1); if (d <= 2 * pad + 6) return [x1, y1, x2, y2];
+  const k = pad / d, dx = (x2 - x1) * k, dy = (y2 - y1) * k;
   return [x1 + dx, y1 + dy, x2 - dx, y2 - dy];
 }
-function arrow(x1, y1, x2, y2, col, a = 1, w = 2.2, dash = null) {
-  if (!dash) [x1, y1, x2, y2] = shrink(x1, y1, x2, y2);
+function arrow(x1, y1, x2, y2, col, a = 1, w = 2.2, dash = null, pad = PAD) {
+  if (!dash) [x1, y1, x2, y2] = shrink(x1, y1, x2, y2, pad);
   if (a <= 0) return;
   g.globalAlpha = a; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w; g.setLineDash(dash || []);
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
@@ -265,11 +270,11 @@ function frame(t) {
   const aI = ease(ramp(t, ...T.img)) * condA, aC = ease(ramp(t, ...T.cond)) * condA, aF = ease(ramp(t, ...T.feat)) * condA;
   const kI = 0;                                                 // the input top view faces us; only the features lie flat
   placeFlat("img", im, aI, kI); label("lImg", im.x, im.y - halfH(im, kI) - 24, aI, "center");
-  box(cd.x, cd.y, 150, 80, aC); label("lCond", cd.x, cd.y, aC, "center");
-  arrow(im.x + im.s / 2 + 12, im.y, cd.x - 87, cd.y, COL.wire, aC);
-  arrow(cd.x + 87, cd.y, ft.x - ft.s / 2 - 16, ft.y, COL.wire, aF);
-  pulse(im.x + im.s / 2 + 12, im.y, cd.x - 70, cd.y, ramp(t, T.cond[0] + 0.2, T.cond[1] + 0.2), COL.acc);
-  pulse(cd.x + 70, cd.y, ft.x - ft.s / 2 - 16, ft.y, ramp(t, T.feat[0], T.feat[0] + 0.5), COL.acc);
+  box(cd.x, cd.y, COND_W, 80, aC); label("lCond", cd.x, cd.y, aC, "center");
+  arrow(im.x + im.s / 2, im.y, cd.x - COND_W / 2, cd.y, COL.wire, aC);
+  arrow(cd.x + COND_W / 2, cd.y, ft.x - halfW(ft), ft.y, COL.wire, aF);
+  pulse(im.x + im.s / 2, im.y, cd.x - COND_W / 2, cd.y, ramp(t, T.cond[0] + 0.2, T.cond[1] + 0.2), COL.acc);
+  pulse(cd.x + COND_W / 2, cd.y, ft.x - halfW(ft), ft.y, ramp(t, T.feat[0], T.feat[0] + 0.5), COL.acc);
   // F as a stack of thin sheets (its 80 channels), stacked up from the bottom while it appears
   if (aF > 0) {
     const NSH = 9, GAPY = 5, [x0, y0] = flat(ft, 0, 0), { c, s: sn, q } = turn(1);
@@ -282,7 +287,7 @@ function frame(t) {
       g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1.2; g.strokeRect(0, 0, ft.s, ft.s); g.restore();
     }
   }
-  $("feat").style.opacity = 0; label("lFeat", ft.x, ft.y - halfH(ft) - 24, aF, "center");
+  $("feat").style.opacity = 0; label("lFeat", ft.x, ft.y + halfH(ft) + SLAB_D + 26, aF, "center");   // under the stack: CloudSat flies above
 
   // CloudSat over F, marking the mask
   const u = -0.15 + 1.3 * ramp(t, ...T.sat), drawn = t < T.sat[0] ? 0 : clamp(u);
@@ -292,7 +297,7 @@ function frame(t) {
     for (let i = 0; i <= Math.round(drawn * (A - 1)); i++) { const [x, y] = trackPt(i, ft); i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke(); g.globalAlpha = 1;
   }
-  label("lMask", ft.x + halfW(ft) + 14, ft.y + halfH(ft) * 0.4, ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
+  label("lMask", ft.x + halfW(ft) + 18, trackPt(A - 1, ft)[1], ease(ramp(t, T.sat[0] + 0.6, T.sat[0] + 1.1)) * condA * (1 - ramp(t, T.tok[1], T.tok[1] + 0.4)));
   const satOn = t > T.sat[0] - 0.3 && t < T.sat[1] + 0.3;
   if (sat) sat.visible = satOn;
   {
@@ -346,7 +351,7 @@ function frame(t) {
   place("c1", C1.x, DEC_Y, C1.w, C1.h, curOut >= 0 ? aC1 : 0); frameRect(C1.x, DEC_Y, C1.w, C1.h, COL.ink, aC1);
   label("lC1", C1.x, DEC_Y - C1.h / 2 - 20, aC1, "center");
   label("lStep", C0.x, DEC_Y + C0.h / 2 + 22, aC0 * (t >= T.steps && t < T.stepsEnd + 0.6 ? 1 : 0), "center");
-  if (t >= T.steps) $("lStep").innerHTML = `<span class="d">t = ${(Math.min(curIn, NSTEP) / NSTEP).toFixed(1)}</span>`;
+  if (t >= T.steps) $("lStep").innerHTML = `<span class="m">𝒞<sub>t</sub></span> <span class="d">· t = ${(Math.min(curIn, NSTEP) / NSTEP).toFixed(1)}</span>`;
   // the blocks
   BLOCKS.forEach(([w, h], i) => {
     let a = blockA(i), x = blockX(i), y = DEC_Y, ww = w, hh = h;
@@ -362,9 +367,9 @@ function frame(t) {
   const flowA = blockA(3) * (1 - away);
   label("lFlow", blockX(3), DEC_Y + 48, flowA, "center");
   // input / output arrows and the loop
-  arrow(C0.x + C0.w / 2 + 10, DEC_Y, blockX(0) - BLOCKS[0][0] / 2 - 6, DEC_Y, COL.wire, blockA(0) * (1 - away));
-  arrow(blockX(6) + BLOCKS[6][0] / 2 + 6, DEC_Y, C1.x - C1.w / 2 - 10, DEC_Y, COL.wire, aC1);
-  for (let i = 0; i < 6; i++) arrow(blockX(i) + BLOCKS[i][0] / 2 + 3, DEC_Y, blockX(i + 1) - BLOCKS[i + 1][0] / 2 - 3, DEC_Y, COL.wire, Math.min(blockA(i), blockA(i + 1)) * (1 - away), 1.6);
+  arrow(C0.x + C0.w / 2, DEC_Y, blockX(0) - BLOCKS[0][0] / 2, DEC_Y, COL.wire, blockA(0) * (1 - away));
+  arrow(blockX(6) + BLOCKS[6][0] / 2, DEC_Y, C1.x - C1.w / 2, DEC_Y, COL.wire, aC1);
+  for (let i = 0; i < 6; i++) arrow(blockX(i) + BLOCKS[i][0] / 2, DEC_Y, blockX(i + 1) - BLOCKS[i + 1][0] / 2, DEC_Y, COL.wire, Math.min(blockA(i), blockA(i + 1)) * (1 - away), 1.6, null, 5);   // inside the U-Net: short
   const loopA = aC1;
   if (loopA > 0) {
     g.globalAlpha = loopA; g.strokeStyle = COL.wire; g.lineWidth = 2; g.setLineDash([7, 6]);
