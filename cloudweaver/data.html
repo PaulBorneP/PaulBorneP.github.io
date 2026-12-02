@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWeaver · data</title>
+<!-- The data figure of the project page (index.html#data), on a fixed 1600 x 900 stage: what is observed and what is
+     wanted, for one FDL test scene (row 7408). Left, the input top view (MSG / SEVIRI, data/method/topview.png) under
+     Meteosat; middle, the curtain observed along CloudSat's track (data/training/target.png, track from
+     data/training/scene.json) under CloudSat; right, the 3D cloud CloudWeaver generates (member 0, data/method/cw0.png).
+     Models: models/msg.glb (meshopt), models/cloudsat.glb (Draco). Plays on a loop while on screen. -->
+<script>
+// light or dark: the reader's choice (saved, shared with the embedded viewer and animation), dark by default
+(() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
+    root.dataset.theme = t === "dark" || t === "light" ? t : "dark"; dispatchEvent(new Event("cw-theme")); };
+  apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
+  window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
+</script>
+<style>
+:root {
+  --bg: #fff; --ink: #111; --strong: #000; --dim: #6b6b6b; --tagbg: #ececec; --wire: #555;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --math: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", "DejaVu Serif", serif;
+  color-scheme: light;
+}
+:root[data-theme=dark] { --bg: #121212; --ink: #ededed; --strong: #fff; --dim: #9a9a9a; --tagbg: #2b2b2b; --wire: #9a9a9a; color-scheme: dark; }
+* { box-sizing: border-box; border-radius: 0; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing: antialiased; user-select: none; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 50% 50%; }
+#gl { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; }
+.lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 18px; padding: 4px 11px; background: var(--tagbg); color: var(--ink); text-align: center; }
+.lbl .d { display: block; color: var(--dim); font-weight: 500; font-size: 15px; }
+.lbl.sat { font-size: 15px; padding: 2px 8px; }
+.m { font-family: var(--math); font-weight: 400; font-size: 1.15em; }
+.op { position: absolute; left: 0; top: 0; font: 400 64px/1 var(--font); color: var(--dim); }
+.head { position: absolute; top: 40px; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+#cap { position: absolute; left: 0; right: 0; top: 860px; transform: translateY(-50%); text-align: center; font-size: 22px; font-weight: 600; color: var(--ink); }
+#cap b { color: var(--strong); }
+/* phones: the caption under the picture, the labels larger */
+body.portrait #stage { top: calc(100vw * 9 / 32); }
+body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom: 10px; transform: none; font-size: 15px; line-height: 1.35; }
+body.portrait .lbl { font-size: 30px; } body.portrait .lbl .d { font-size: 24px; } body.portrait .head { font-size: 26px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div class="head" id="hIn" style="left:120px">observed</div>
+  <div class="head" id="hOut" style="left:1180px">wanted</div>
+  <div class="lbl" id="lTop">top view <span class="m">ℐ</span><span class="d">MSG / SEVIRI · every 15 min, everywhere</span></div>
+  <div class="lbl" id="lCurt">curtain <span class="m">𝒞</span><span class="d">radar + lidar · only along the track</span></div>
+  <div class="lbl" id="lVol">3D cloud<span class="d">everywhere, at every height</span></div>
+  <div class="lbl sat" id="lMsg">Meteosat · 36 000 km</div>
+  <div class="lbl sat" id="lCs">CloudSat · 705 km</div>
+  <div class="op" id="plus">+</div>
+  <div class="op" id="to">→</div>
+  <div id="cap"></div>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+const $ = (id) => document.getElementById(id);
+const U = (p) => (window.CW_FILES || {})[p] || p;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
+$("cap").innerHTML = `Satellites see a cloud <b>from above</b> everywhere, and its <b>vertical structure</b> only along a thin curtain. CloudWeaver weaves the two into the <b>full 3D cloud</b>.`;
+
+// ---------------------------------------------------------------- data
+const img = (src, n = 4) => new Promise((ok, no) => {
+  const i = new Image(); i.onload = () => ok(i);
+  i.onerror = () => n > 1 ? setTimeout(() => img(src.startsWith("data:") ? src : src.split("?")[0] + "?r=" + n, n - 1).then(ok, no), 800) : no(new Error(src));
+  i.src = src; });
+const getJSON = async (u, n = 4) => { try { const r = await fetch(u); if (!r.ok) throw new Error(u); return await r.json(); } catch (e) { if (n <= 1) throw e; await new Promise((ok) => setTimeout(ok, 800)); return getJSON(u, n - 1); } };
+function pixels(i) {
+  const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+  const px = x.getImageData(0, 0, c.width, c.height).data, v = new Uint8Array(c.width * c.height);
+  for (let k = 0; k < v.length; k++) v[k] = px[4 * k];
+  return { v, w: c.width, h: c.height };
+}
+const [MV, MT] = await Promise.all([getJSON(U("data/method/scene.json")), getJSON(U("data/training/scene.json"))]);
+const LUT = new Uint8Array(MT.turbo.match(/../g).map((h) => parseInt(h, 16)));
+const [topI, tgtI, volI] = await Promise.all([img(U("data/method/topview.png")), img(U("data/training/target.png")), img(U("data/method/cw0.png"))]);
+
+// ---------------------------------------------------------------- scene: three groups along x
+const glc = $("gl"), VW = 1600, VH = 900;
+const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, VW / VH, 0.05, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-1, 2, 1); scene.add(sun);
+const BOX_H = MV.L * MV.level_km * 12 / (MV.grid * 3);          // x12 vertical exaggeration, side = 256 px x 3 km
+// each panel turned a quarter so that CloudSat's track (north-south) runs across the picture, facing us
+const GAP = 1.75, G = [-GAP, 0, GAP].map((x) => { const o = new THREE.Group(), g = new THREE.Group(); o.position.x = x; o.rotation.y = Math.PI / 2; g.position.set(-0.5, 0, -0.5); o.add(g); scene.add(o); return g; });
+const topTex = new THREE.Texture(topI); topTex.colorSpace = THREE.SRGBColorSpace; topTex.needsUpdate = true;
+const floor = (o) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5), new THREE.MeshBasicMaterial({ map: topTex, transparent: true, opacity: o }));
+const boxGeo = new THREE.BoxGeometry(1, BOX_H, 1).translate(0.5, BOX_H / 2, 0.5);
+const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
+// 1 the top view
+G[0].add(floor(1));
+// 2 the observed curtain, standing on its track over a faint top view
+G[1].add(floor(0.25));
+const track = MT.xs.map((x, i) => [(x + 0.5) / MT.grid, (MT.ys[i] + 0.5) / MT.grid]);
+const [p0, p1] = [track[0], track[track.length - 1]];
+{ const A = MT.A, L = MT.L, { v } = pixels(tgtI), c = Object.assign(document.createElement("canvas"), { width: A, height: L }), x = c.getContext("2d"), im = x.createImageData(A, L);
+  for (let i = 0; i < A * L; i++) { const r = v[i] * 3; im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * i); }
+  x.putImageData(im, 0, 0);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([p0[0], 0.002, p0[1], p1[0], 0.002, p1[1], p1[0], BOX_H, p1[1], p0[0], BOX_H, p0[1]], 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  G[1].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }))); }
+G[1].add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p0[0], 0.004, p0[1]), new THREE.Vector3(p1[0], 0.004, p1[1])]), new THREE.LineBasicMaterial({ color: 0xf0453a })));
+// 3 the 3D cloud: a raymarch of the volume over the top view
+G[2].add(floor(1)); G[2].add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat));
+const W = MV.W, H = MV.H, L = MV.L, VOL = new Uint8Array(W * H * L);
+{ const { v, w } = pixels(volI), C = MV.cols;
+  for (let lv = 0; lv < L; lv++) { const r0 = Math.floor(lv / C) * H, c0 = (lv % C) * W;
+    for (let y = 0; y < H; y++) VOL.set(v.subarray((r0 + y) * w + c0, (r0 + y) * w + c0 + W), (lv * H + y) * W); } }
+const volTex = new THREE.Data3DTexture(VOL, W, H, L); volTex.format = THREE.RedFormat; volTex.minFilter = volTex.magFilter = THREE.LinearFilter; volTex.unpackAlignment = 1; volTex.needsUpdate = true;
+const volMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, glslVersion: THREE.GLSL3,
+  uniforms: { uA: { value: volTex }, uH: { value: BOX_H }, uCamLocal: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(-0.45, 0.85, 0.3).normalize() } },
+  vertexShader: `out vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `precision highp float; precision highp sampler3D;
+    in vec3 vPos; out vec4 fragOut; uniform sampler3D uA; uniform float uH; uniform vec3 uCamLocal, uSun;
+    float dens(vec3 p){ return texture(uA, vec3(p.x, p.z, 1.0 - p.y / uH)).r; }
+    void main(){
+      vec3 ro = uCamLocal, rd = normalize(vPos - uCamLocal), inv = 1.0 / rd;
+      vec3 t0 = (vec3(0.0) - ro) * inv, t1 = (vec3(1.0, uH, 1.0) - ro) * inv, a = min(t0, t1), b = max(t0, t1);
+      float tn = max(max(a.x, a.y), max(a.z, 0.0)), tf = min(min(b.x, b.y), b.z);
+      if (tf <= tn) discard;
+      float dt = uH / 50.0, T = 1.0; vec3 C = vec3(0.0);
+      for (int i = 0; i < 300; i++) {
+        float t = tn + (float(i) + 0.5) * dt; if (t >= tf || T < 0.01) break;
+        vec3 p = ro + rd * t; float g = dens(p); if (g < 0.02) continue;
+        float s = 1.0 - exp(-pow(g, 1.4) * 380.0 * dt), sh = 0.0;
+        for (int j = 1; j <= 4; j++) sh += dens(p + uSun * uH * 0.15 * float(j));
+        vec3 col = mix(vec3(0.30, 0.36, 0.48), vec3(0.98), exp(-sh * 2.0)) * mix(0.8, 1.0, p.y / uH);
+        C += T * s * col; T *= 1.0 - s;
+      }
+      float al = 1.0 - T; if (al < 0.003) discard;
+      fragOut = vec4(C / max(al, 1e-4), al);
+    }`,
+});
+const volBox = new THREE.Mesh(boxGeo, volMat); volBox.renderOrder = 2; G[2].add(volBox);
+
+// ---------------------------------------------------------------- the satellites
+const SAT_MSG = 1.05, SAT_CS = 0.72;
+let msg = null, cs = null;
+const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xf0453a }));
+G[1].add(beam);
+const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.03, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+G[1].add(cone);
+const fit = (m, size) => { const bb = new THREE.Box3().setFromObject(m), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), k = size / Math.max(s.x, s.y, s.z);
+  m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k); const g = new THREE.Group(); g.add(m); return g; };
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"));
+loader.load(U("models/msg.glb"), (g) => { msg = fit(g.scene, 0.34); msg.position.set(0.5, SAT_MSG, 0.5); G[0].add(msg); }, undefined, (e) => console.warn("msg:", e));
+loader.load(U("models/cloudsat.glb"), (g) => { cs = fit(g.scene, 0.3); cs.children[0].rotation.y = Math.PI / 2; G[1].add(cs); }, undefined, (e) => console.warn("cloudsat:", e));
+// Meteosat looks at the whole top view: four thin lines from it to the corners
+const fovMat = new THREE.LineBasicMaterial({ color: 0x8fcdf2, transparent: true, opacity: 0.55 });
+G[0].add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([x, z]) => [new THREE.Vector3(0.5, SAT_MSG - 0.08, 0.5), new THREE.Vector3(x, 0.002, z)])), fovMat));
+
+// ---------------------------------------------------------------- labels at projected points
+const proj = (g, x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld).project(camera); return [(v.x + 1) / 2 * VW, (1 - v.y) / 2 * VH]; };
+function label(id, [x, y], dy = 0) { const e = $(id); e.style.transform = `translate(${x - e.offsetWidth / 2}px, ${y + dy - e.offsetHeight / 2}px)`; }
+
+// ---------------------------------------------------------------- one frame
+function frame(t) {
+  const az = Math.PI / 2 - 0.12 + 0.05 * Math.sin(t * 0.25), el = 0.52, r = 6.8, tg = new THREE.Vector3(0, 0.3, 0);
+  camera.position.set(tg.x + r * Math.cos(el) * Math.cos(az), tg.y + r * Math.sin(el), tg.z + r * Math.cos(el) * Math.sin(az)); camera.lookAt(tg);
+  scene.updateMatrixWorld(); camera.updateMatrixWorld();
+  if (msg) msg.rotation.y = t * 0.8;                              // spin-stabilised, as MSG is
+  // CloudSat flies along the track, again and again; its beam reads the curtain under it
+  const u = (t * 0.12) % 1.2 - 0.1, uu = clamp(u), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
+  if (cs) { cs.position.set(px, SAT_CS, pz); cs.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]); }
+  const on = u >= 0 && u <= 1;
+  beam.visible = cone.visible = on;
+  if (on) { beam.geometry.attributes.position.setXYZ(0, px, SAT_CS - 0.04, pz); beam.geometry.attributes.position.setXYZ(1, px, 0.002, pz); beam.geometry.attributes.position.needsUpdate = true;
+    cone.position.set(px, 0.002, pz); cone.scale.set(1, SAT_CS - 0.04, 1); }
+  volMat.uniforms.uCamLocal.value.copy(camera.position).applyMatrix4(volBox.matrixWorld.clone().invert());
+  renderer.render(scene, camera);
+  // labels under each group, the satellites' names beside them, + and → between
+  const under = (g) => { const P = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => proj(g, x, 0, z)); return [P.reduce((a, p) => a + p[0], 0) / 4, Math.max(...P.map((p) => p[1]))]; };
+  label("lTop", under(G[0]), 40); label("lCurt", under(G[1]), 40); label("lVol", under(G[2]), 40);
+  label("lMsg", proj(G[0], 0.5, SAT_MSG, 0.5), -52); label("lCs", proj(G[1], 0.5, SAT_CS, 0.5), -48);
+  const mid = (a, b) => { const p = proj(a, 0.5, BOX_H / 2, 0.5), q = proj(b, 0.5, BOX_H / 2, 0.5); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+  label("plus", mid(G[0], G[1])); label("to", mid(G[1], G[2]));
+  const hx = (g) => proj(g, 0.5, 0, 0.5)[0];
+  $("hIn").style.left = `${(hx(G[0]) + hx(G[1])) / 2 - $("hIn").offsetWidth / 2}px`; $("hOut").style.left = `${hx(G[2]) - $("hOut").offsetWidth / 2}px`;
+}
+
+// ---------------------------------------------------------------- fit and play
+function fitStage() {
+  const portrait = innerHeight > innerWidth * 0.75; document.body.classList.toggle("portrait", portrait);
+  (portrait ? document.body : $("stage")).appendChild($("cap"));
+  const scale = Math.min(innerWidth / 1600, innerHeight / 900);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  renderer.setPixelRatio(Math.min(1.5, scale * devicePixelRatio)); renderer.setSize(VW, VH, false);
+}
+addEventListener("resize", fitStage); fitStage();
+let t = 0, last = performance.now(), visible = true;
+const qt = new URLSearchParams(location.search).get("t"); if (qt !== null) t = +qt;
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (visible && !STILL && qt === null) t += dt; if (visible) frame(t); requestAnimationFrame(loop); }
+new IntersectionObserver((es) => (visible = es[0].isIntersecting)).observe(document.body);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

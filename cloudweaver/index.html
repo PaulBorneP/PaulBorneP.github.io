@@ -208,6 +208,15 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
 </section>
 
+<!-- the data (data.html): what is observed, a top view and a curtain, and what is wanted, the 3D cloud -->
+<section id="data">
+  <div class="wide" style="display: block">
+    <h2>Data</h2>
+    <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce what neither gives: the <b>full 3D cloud</b>.</p>
+    <div class="anim"><iframe id="dataFrame" src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
+  </div>
+</section>
+
 <section id="anim" class="scrolly anim-sec" style="height: 810vh">
   <div class="sticky"><div class="wide">
     <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
