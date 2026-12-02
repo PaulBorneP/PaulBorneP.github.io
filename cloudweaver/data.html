@@ -163,7 +163,8 @@ G[1].add(cone);
 const fit = (m, size) => { const bb = new THREE.Box3().setFromObject(m), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), k = size / Math.max(s.x, s.y, s.z);
   m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k); const g = new THREE.Group(); g.add(m); return g; };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"));
-loader.load(U("models/msg.glb"), (g) => { msg = fit(g.scene, 0.34); msg.position.set(0.5, SAT_MSG, 0.5); G[0].add(msg); }, undefined, (e) => console.warn("msg:", e));
+// Meteosat: its drum's axis (the model's x) north-south, as the real spin axis
+loader.load(U("models/msg.glb"), (g) => { msg = fit(g.scene, 0.34); msg.position.set(0.5, SAT_MSG, 0.5); msg.rotation.y = Math.PI / 2; G[0].add(msg); }, undefined, (e) => console.warn("msg:", e));
 loader.load(U("models/cloudsat.glb"), (g) => { cs = fit(g.scene, 0.3); cs.children[0].rotation.y = Math.PI / 2; G[1].add(cs); }, undefined, (e) => console.warn("cloudsat:", e));
 // Meteosat looks at the whole top view: four thin lines from it to the corners
 const fovMat = new THREE.LineBasicMaterial({ color: 0x8fcdf2, transparent: true, opacity: 0.55 });
@@ -175,10 +176,10 @@ function label(id, [x, y], dy = 0) { const e = $(id); e.style.transform = `trans
 
 // ---------------------------------------------------------------- one frame
 function frame(t) {
-  const az = Math.PI / 2 - 0.12 + 0.05 * Math.sin(t * 0.25), el = 0.52, r = 6.8, tg = new THREE.Vector3(0, 0.3, 0);
+  const az = Math.PI / 2 - 0.12, el = 0.52, r = 6.8, tg = new THREE.Vector3(0, 0.3, 0);   // a fixed view
   camera.position.set(tg.x + r * Math.cos(el) * Math.cos(az), tg.y + r * Math.sin(el), tg.z + r * Math.cos(el) * Math.sin(az)); camera.lookAt(tg);
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
-  if (msg) msg.rotation.y = t * 0.8;                              // spin-stabilised, as MSG is
+  if (msg) msg.children[0].rotation.x = t * 0.8;                 // spin-stabilised, as MSG is: about the drum's axis
   // CloudSat flies along the track, again and again; its beam reads the curtain under it
   const u = (t * 0.12) % 1.2 - 0.1, uu = clamp(u), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
   if (cs) { cs.position.set(px, SAT_CS, pz); cs.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]); }
