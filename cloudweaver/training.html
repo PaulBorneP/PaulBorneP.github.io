@@ -177,7 +177,7 @@ const tokX = (k, cx) => cx - (K * (CUBE + GAP)) / 2 + k * (CUBE + GAP) + CUBE / 
 const ROPEY = 605;
 const UP = 150;                                                 // how far the conditioning moves up
 const DEC_Y = 705, C0 = { x: 250, w: 290, h: 92 }, C1 = { x: 1350, w: 290, h: 92 };
-const BLOCKS = [[96, 34], [78, 28], [60, 22], [46, 17], [60, 22], [78, 28], [96, 34]];   // the U-Net's features: along-track x height
+const BLOCKS = [[104, 44], [74, 30], [48, 19], [30, 11], [48, 19], [74, 30], [104, 44]];   // the U-Net's features: along-track x height, an hourglass
 const BGAP = 36, BX0 = 800 - (BLOCKS.reduce((s, b) => s + b[0], 0) + BGAP * (BLOCKS.length - 1)) / 2;
 const blockX = (i) => BX0 + BLOCKS.slice(0, i).reduce((s, b) => s + b[0] + BGAP, 0) + BLOCKS[i][0] / 2;
 const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 20, ch: 15 };
@@ -359,7 +359,7 @@ function frame(t) {
     if (inStep > 0.78) { const v = (inStep - 0.78) / 0.22, P = [[xa, DEC_Y], [xa, yl], [xb, yl], [xb, DEC_Y]], seg = v * 3, s = Math.min(2, Math.floor(seg)), w = seg - s;
       g.fillStyle = COL.acc; g.fillRect(lerp(P[s][0], P[s + 1][0], w) - 5, lerp(P[s][1], P[s + 1][1], w) - 5, 10, 10); }
     label("lN", (xa + xb) / 2, yl + 18, loopA, "center");
-  }
+  } else label("lN", 0, 0, 0);
   // the tokens condition every block (cross-attention)
   const xA = ease(ramp(t, ...T.xattn)) * aD * (1 - away);
   if (xA > 0) {
@@ -411,9 +411,9 @@ function frame(t) {
   const ks = Math.min(NSTEP - 1, Math.floor((t - T.inpSteps) / 0.3)), ik = t < T.inpSteps ? 0 : t >= T.inpEnd ? NSTEP : ks;
   const aOut = ease(ramp(t, T.inpSteps + 0.1, T.inpSteps + 0.4)) * fadeAll;
   const curt = (cvs, x, a) => { if (a <= 0) return; g.globalAlpha = a; g.imageSmoothingEnabled = false; g.drawImage(cvs, x - IW / 2, IY - IH / 2, IW, IH); g.globalAlpha = 1; };
-  const marks = (x, a) => { if (a <= 0) return; g.globalAlpha = a; g.strokeStyle = COL.acc; g.lineWidth = 2.5;
-    let i = 0; while (i < A) { if (!KNOWN[i]) { i++; continue; } let j = i; while (j < A && KNOWN[j]) j++;
-      g.strokeRect(x - IW / 2 + i / A * IW, IY - IH / 2 - 4, (j - i) / A * IW, IH + 8); i = j; } g.globalAlpha = 1; };
+  const marks = (x, a) => { if (a <= 0) return; g.globalAlpha = a; g.fillStyle = COL.acc;   // a thin tick inside the top edge of each given column
+    for (let i = 0; i < A; i++) if (KNOWN[i]) g.fillRect(x - IW / 2 + (i + 0.5) / A * IW - 0.75, IY - IH / 2, 1.5, 9);
+    g.globalAlpha = 1; };
   curt(curtOf("gt", TGT, 0), XG, aG); frameRect(XG, IY, IW, IH, COL.ink, aG * (1 - aCols * 0.6), 2); marks(XG, aCols);
   label("lGT", XG, IY - IH / 2 - 24, aG, "center");
   arrow(XG + IW / 2 + 14, IY, XI - IW / 2 - 14, IY, COL.wire, aIn);
@@ -454,7 +454,7 @@ const qs = new URLSearchParams(location.search), qt = qs.get("t");
 if (qt !== null) { t = +qt; playing = false; }
 if (qs.get("embed") === "scroll") {
   playing = false; $("pause").hidden = true;
-  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = clamp(e.data.p) * T.end; });
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.7 + clamp(e.data.p) * (T.end - 0.7); });   // the first picture already there at the top of the section
   parent.postMessage({ cw: "hello" }, "*");
 } else {
   $("pause").classList.toggle("paused", !playing);

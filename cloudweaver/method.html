@@ -65,7 +65,7 @@ body:hover #pause, #pause:focus-visible { opacity: 1; }
 <div id="stage">
   <svg id="wires" aria-hidden="true"></svg>
   <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">MSG / SEVIRI · 3 km</div></div>
-  <div class="el sq" id="noise"><canvas id="noiseCv" width="72" height="72"></canvas><div class="tag" id="noiseTag">noise</div></div>
+  <div class="el sq" id="noise"><canvas id="noiseCv" width="120" height="36"></canvas><div class="tag" id="noiseTag">noise</div></div>
   <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
     <span class="f" id="chipF">FDL<small>deterministic</small></span>
     <span class="c" id="chipC" style="opacity:0"><span aria-hidden="true">🧵</span> CloudWeaver<small>generative</small></span></div>
@@ -141,8 +141,8 @@ const F = (o) => ({ x: 0, y: 0, w: 0, h: 0, o: 0, ...o });
 const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })],
   [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })],
   [S.seven, F({ x: 230, y: 390, w: 250, h: 250, o: 1 })], [S.seven + 0.6, F({ x: 230, y: 390, w: 250, h: 250, o: 0 })]];
-const NOISE = [[S.four + 0.2, F({ x: 500, y: 640, w: 150, h: 150, o: 0 })], [S.four + 1.0, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })],
-  [S.seven, F({ x: 500, y: 620, w: 150, h: 150, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 620, w: 150, h: 150, o: 0 })]];
+const NOISE = [[S.four + 0.2, F({ x: 500, y: 600, w: 250, h: 76, o: 0 })], [S.four + 1.0, F({ x: 500, y: 580, w: 250, h: 76, o: 1 })],
+  [S.seven, F({ x: 500, y: 580, w: 250, h: 76, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 580, w: 250, h: 76, o: 0 })]];
 const CHIP = [[S.det - 0.1, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })], [S.det + 0.5, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })],
   [S.seven, F({ x: 500, y: 390, w: 200, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 500, y: 390, w: 200, h: 96, o: 0 })]];
 const VIEW = [[S.two + 1.0, F({ x: 875, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 875, y: 395, w: 600, h: 560, o: 1 })],
@@ -190,11 +190,11 @@ function drawCurt(id, left, right, split) {
 }
 
 // ---------------------------------------------------------------- noise
-const nctx = $("noiseCv").getContext("2d"), nimg = nctx.createImageData(72, 72);
+const nctx = $("noiseCv").getContext("2d"), nimg = nctx.createImageData(120, 36);   // a curtain of noise: along-track x height
 function drawNoise(seed) {
   let r = seed * 7919 + 17;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 72 * 72; i++) {
+  for (let i = 0; i < 120 * 36; i++) {
     const g = Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
     const k = Math.round(clamp(127.5 + 48 * g, 0, 255)) * 3; nimg.data.set([LUT[k], LUT[k + 1], LUT[k + 2], 255], 4 * i);
   }
@@ -384,9 +384,9 @@ function frame(t) {
     $("predTag").textContent = cwTag ? `CloudWeaver · sample ${sn}` : "FDL";
     $("predTag").style.display = ""; $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = "none";
   } else {                                                    // the comparison: FDL | CloudWeaver, wiped
-    const w = t < S.seven + 1.2 ? 1 : 0.5 + 0.5 * Math.cos((t - S.seven - 1.2) * 1.0);   // from the right border, all FDL, across to the left one
+    const w = t < S.seven + 1.2 ? 0 : 0.5 - 0.5 * Math.cos((t - S.seven - 1.2) * 1.0);   // from the left border: all CloudWeaver, as just before; FDL swept in
     drawCurt("curtObs", ROW.obs, -1, 1);
-    drawCurt("curtPred", ROW.fdl, ROW.cw0, w);
+    drawCurt("curtPred", ROW.fdl, ROW[`cw${NS - 1}`], w);   // the sample on show before
     $("predTag").style.display = "none";
     const on = t > S.seven + 1.0;
     $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = on ? "" : "none";
@@ -441,7 +441,7 @@ if (qt !== null) { t = +qt; playing = false; }
 const SCROLLED = qs.get("embed") === "scroll";
 if (SCROLLED) {
   playing = false; $("pause").hidden = true; document.body.style.cursor = "default";
-  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = clamp(e.data.p) * S.end; });
+  addEventListener("message", (e) => { if (e.data && e.data.cw === "t") t = 0.9 + clamp(e.data.p) * (S.end - 0.9); });   // the first picture already there at the top of the section
   parent.postMessage({ cw: "hello" }, "*");
 } else {
   const toggle = () => { playing = !playing; $("pause").classList.toggle("paused", !playing); $("pause").setAttribute("aria-label", playing ? "Pause" : "Play"); };
