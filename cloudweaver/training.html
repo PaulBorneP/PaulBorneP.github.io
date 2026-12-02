@@ -25,10 +25,12 @@ body { color: var(--ink); font: 600 16px/1.4 var(--font); -webkit-font-smoothing
 .el { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
 .el > img, .el > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .lbl { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 19px; opacity: 0; transform-origin: 0 50%; }
-.lbl.c { color: var(--cond); } .lbl.f { color: var(--flow); } .lbl.r { color: var(--rope); } .lbl.v { color: var(--vpe); } .lbl.t { color: var(--track); }
+.lbl.c { color: var(--cond); } .lbl.f { color: var(--flow); } .lbl.r { color: var(--rope); } .lbl.v { color: var(--vpe); } .lbl.t { color: var(--track); } .lbl.k { color: #1d6fd1; }
 .lbl .d { color: var(--dim); font-weight: 500; font-size: 16px; }
 .m { font: italic 400 25px/1 var(--math); }
 .m sub, .m sup { font-size: 62%; font-style: normal; }
+#cap { position: absolute; left: 0; right: 0; top: 872px; transform: translateY(-50%); text-align: center; font-size: 23px; font-weight: 600; color: var(--ink); opacity: 0; }
+#cap b { font-weight: 700; } #cap .c { color: var(--cond); } #cap .f { color: var(--flow); } #cap .r { color: var(--rope); } #cap .k { color: #1d6fd1; } #cap .v { color: var(--vpe); }
 #pause { position: fixed; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #ccc;
   background: #fff; color: var(--dim); cursor: pointer; padding: 0; opacity: 0; transition: opacity .2s; }
 body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
@@ -58,7 +60,12 @@ body:hover #pause { opacity: 1; } #pause[hidden] { display: none; }
   <div class="lbl f" id="lN"><span class="m">× N</span></div>
   <div class="lbl f" id="lLat">latent after the first block <span class="d">levels × along-track</span></div>
   <div class="lbl r" id="lRope2">+ along-track RoPE <span class="d">on each column, as on the tokens</span></div>
+  <div class="lbl c" id="lX">cross-attention <span class="d">all tokens → each block</span></div>
+  <div class="lbl k" id="lGT">training curtain <span class="m">C<sub>1</sub></span></div>
+  <div class="lbl k" id="lIn">noise + known columns <span class="d">+ a mask channel</span></div>
+  <div class="lbl k" id="lOut">prediction <span class="d">known columns kept</span></div>
   <div class="lbl v" id="lVpe">+ vertical position embedding <span class="d">on each row</span></div>
+  <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
 
@@ -87,14 +94,28 @@ const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // U-Net, conditioned on the tokens, N steps -> C_1. Last: the first block's latent, its columns given the same
 // RoPE as the tokens and its rows the vertical position embedding.
 const T = {
-  img: [0, 0.6], cond: [1.0, 1.5], feat: [1.9, 2.6], sat: [3.0, 5.6], tok: [6.0, 8.3], rope: [8.5, 9.0], ropeIn: [9.3, 10.4],
-  up: [10.8, 11.8], dec: [12.0, 13.4], xattn: [13.5, 14.1], steps: 14.4, stepDur: 0.75,
+  img: [0, 0.6], cond: [1.0, 1.5], feat: [1.9, 2.6], sat: [3.0, 5.6], tok: [6.0, 8.3], rope: [8.5, 9.0], ropeIn: [9.8, 11.2],
+  up: [12.8, 13.8], dec: [14.0, 15.4], xattn: [15.5, 16.3], steps: 17.0, stepDur: 0.32,
 };
 T.stepsEnd = T.steps + 10 * T.stepDur;
 T.zoom = [T.stepsEnd + 0.8, T.stepsEnd + 1.8]; T.grid = [T.zoom[1] - 0.3, T.zoom[1] + 0.7];
 T.ropeC = [T.grid[1] + 0.4, T.grid[1] + 0.9]; T.ropeCIn = [T.ropeC[1] + 0.3, T.ropeC[1] + 1.3];
 T.vpe = [T.ropeCIn[1] + 0.4, T.ropeCIn[1] + 0.9]; T.vpeIn = [T.vpe[1] + 0.3, T.vpe[1] + 1.3];
-T.out = [T.vpeIn[1] + 2.4, T.vpeIn[1] + 3.2]; T.end = T.out[1] + 0.3;
+// inpainting: the latent leaves; a training curtain, some of its columns kept, noise elsewhere, N steps, the
+// kept columns unchanged
+T.inp = T.vpeIn[1] + 2.2; T.inpGT = [T.inp + 0.4, T.inp + 1.0]; T.inpCols = [T.inpGT[1] + 0.6, T.inpGT[1] + 1.6];
+T.inpIn = [T.inpCols[1] + 0.3, T.inpCols[1] + 1.2]; T.inpSteps = T.inpIn[1] + 0.6; T.inpEnd = T.inpSteps + 10 * 0.3;
+T.out = [T.inpEnd + 3.0, T.inpEnd + 3.8]; T.end = T.out[1] + 0.3;
+const CAPS = [
+  [0.2, T.sat[0], `A <b class="c">conditioning network</b> encodes the top view into a feature map`],
+  [T.sat[0], T.rope[0], `CloudSat's track selects the features under it: <b class="c">one token per along-track pixel</b>`],
+  [T.rope[0], T.up[1], `<b class="r">RoPE</b> tags each token with its position along the track, so each curtain column can find the token right above it`],
+  [T.up[1], T.xattn[0], `<b class="f">Flow matching</b>: a U-Net turns noise into a vertical curtain`],
+  [T.xattn[0], T.zoom[0], `Each U-Net block <b class="c">cross-attends</b> to all the tokens, at every one of the N steps`],
+  [T.zoom[0], T.inp, `Inside, curtain features get the <b class="r">same RoPE</b> per column and a <b class="v">height encoding</b> per row`],
+  [T.inp, T.inpIn[1], `<b class="k">Inpainting</b>: for half of the training curtains, a random set of columns is given`],
+  [T.inpIn[1], T.end + 1, `The model generates the rest; at inference, the given columns are where earlier curtains cross`],
+];
 
 // ---------------------------------------------------------------- data
 const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
@@ -109,8 +130,23 @@ function pixels(i, rgb = false) {
 const M = await (await fetch(U(DATA + "scene.json"))).json();
 const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
 $("topImg").src = U(DATA + "topview.png"); $("featImg").src = U(DATA + "features.png");
-const [trajI, featI] = await Promise.all([img(U(DATA + "traj.png")), img(U(DATA + "features.png"))]);
-const TRAJ = pixels(trajI), FPX = pixels(featI, true), L = M.L, A = M.A, NSTEP = M.steps;
+const [trajI, featI, tgtI] = await Promise.all([img(U(DATA + "traj.png")), img(U(DATA + "features.png")), img(U(DATA + "target.png"))]);
+const TRAJ = pixels(trajI), FPX = pixels(featI, true), TGT = pixels(tgtI), L = M.L, A = M.A, NSTEP = M.steps;
+// the known columns of the inpainting example: a few runs, ~20 % of the track (the paper's mean at tau = 0.2)
+const KNOWN = new Uint8Array(A);
+for (const [a, w] of [[18, 9], [61, 7], [104, 12], [150, 6], [181, 10], [228, 9]]) for (let i = a; i < Math.min(A, a + w); i++) KNOWN[i] = 1;
+// a curtain image: state k of the trajectory (k < 0: the observed curtain), the known columns from the observed one
+const mixCv = {};
+function mixCanvas(key, k, known) {
+  if (mixCv[key] && mixCv[key].tag === `${k}|${known}`) return mixCv[key].c;
+  const c = (mixCv[key] && mixCv[key].c) || Object.assign(document.createElement("canvas"), { width: A, height: L });
+  const x = c.getContext("2d"), im = x.createImageData(A, L);
+  for (let z = 0; z < L; z++) for (let a = 0; a < A; a++) {
+    const v = (k < 0 || (known && KNOWN[a])) ? TGT.v[z * A + a] : TRAJ.v[k * L * A + z * A + a], r = v * 3;
+    im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * (z * A + a));
+  }
+  x.putImageData(im, 0, 0); mixCv[key] = { c, tag: `${k}|${known}` }; return c;
+}
 
 // curtains: state k of the trajectory into a canvas (turbo)
 function curtCanvas(id) { const c = $(id).querySelector("canvas"); c.width = A; c.height = L; return { c, x: c.getContext("2d"), img: c.getContext("2d").createImageData(A, L), k: -1 }; }
@@ -198,11 +234,13 @@ new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gs
   }, undefined, (e) => console.warn("satellite:", e));
 
 // ---------------------------------------------------------------- one frame at time t
+let capKey = "";
 function frame(t) {
   g.clearRect(0, 0, 1600, 900);
   const up = ease(ramp(t, ...T.up)) * UP;                      // the conditioning's upward shift
   const zoom = ease(ramp(t, ...T.zoom)), fadeAll = 1 - ease(ramp(t, ...T.out));
-  const condA = fadeAll * (1 - 0.65 * zoom);                    // the conditioning dims during the zoom
+  const condA = fadeAll * (1 - 0.65 * zoom);
+  const inpA = ease(ramp(t, T.inp, T.inp + 0.6));                 // the latent leaves for the inpainting                    // the conditioning dims during the zoom
   const im = { ...IMG, y: IMG.y - up }, ft = { ...FEAT, y: FEAT.y - up }, cd = { ...COND, y: COND.y - up };
 
   // I -> phi_cond -> F
@@ -287,7 +325,7 @@ function frame(t) {
   BLOCKS.forEach(([w, h], i) => {
     let a = blockA(i), x = blockX(i), y = DEC_Y, ww = w, hh = h;
     if (i > 0) { x += away * (i < 3 ? -60 : 260) * (i % 2 ? 1 : 1.3); y += away * 220; a *= 1 - away; }
-    else { x = lerp(x, GRID.x, away); y = lerp(y, GRID.y, away); }
+    else { x = lerp(x, GRID.x, away); y = lerp(y, GRID.y, away); a *= 1 - inpA; }
     const lit = inStep >= 0 && Math.abs(inStep * 1.25 - i / (BLOCKS.length - 1)) < 0.12;  // the pass running through
     if (i === 0 && away > 0) { const gw = GRID.cols * GRID.cw, gh = GRID.rows * GRID.ch; ww = lerp(w, gw, ease(ramp(t, ...T.grid))); hh = lerp(h, gh, ease(ramp(t, ...T.grid))); }
     if (a <= 0) return;
@@ -303,28 +341,30 @@ function frame(t) {
   const loopA = aC1;
   if (loopA > 0) {
     g.globalAlpha = loopA; g.strokeStyle = "#e07b1f"; g.lineWidth = 2; g.setLineDash([7, 6]);
-    const yl = DEC_Y + 140, xa = C1.x - C1.w / 2 - 40, xb = C0.x + C0.w / 2 + 30;
+    const yl = DEC_Y + 112, xa = C1.x - C1.w / 2 - 40, xb = C0.x + C0.w / 2 + 30;
     g.beginPath(); g.moveTo(xa, DEC_Y); g.lineTo(xa, yl); g.lineTo(xb, yl); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     arrow(xb, yl, xb, DEC_Y + 6, "#e07b1f", loopA, 2, [7, 6]);
     if (inStep > 0.78) { const v = (inStep - 0.78) / 0.22, P = [[xa, DEC_Y], [xa, yl], [xb, yl], [xb, DEC_Y]], seg = v * 3, s = Math.min(2, Math.floor(seg)), w = seg - s;
       g.fillStyle = "#e07b1f"; g.fillRect(lerp(P[s][0], P[s + 1][0], w) - 5, lerp(P[s][1], P[s + 1][1], w) - 5, 10, 10); }
-    label("lN", (xa + xb) / 2, yl + 20, loopA, "center");
+    label("lN", (xa + xb) / 2, yl + 18, loopA, "center");
   }
   // the tokens condition every block (cross-attention)
   const xA = ease(ramp(t, ...T.xattn)) * aD * (1 - away);
   if (xA > 0) {
-    g.globalAlpha = 0.22 * xA; g.strokeStyle = "#17877b"; g.lineWidth = 1;
-    for (let i = 0; i < BLOCKS.length; i++) for (const k of [0, 8, 16, 24, 32]) {
-      g.beginPath(); g.moveTo(tokX(k, FEAT.x), TOKY - UP + 10); g.lineTo(blockX(i), DEC_Y - BLOCKS[i][1] / 2 - 2); g.stroke();
+    const ty = TOKY - UP + 9, lit = inStep >= 0 ? Math.round(clamp(inStep * 1.25) * (BLOCKS.length - 1)) : -1;
+    g.strokeStyle = "#17877b"; g.lineWidth = 1;
+    for (let i = 0; i < BLOCKS.length; i++) {
+      g.globalAlpha = xA * (i === lit ? 0.55 : 0.07);
+      g.beginPath();
+      for (let k = 0; k < K; k++) { g.moveTo(tokX(k, FEAT.x), ty); g.lineTo(blockX(i), DEC_Y - BLOCKS[i][1] / 2 - 2); }
+      g.stroke();
     }
     g.globalAlpha = 1;
-    if (inStep >= 0) for (let i = 0; i < BLOCKS.length; i++) {
-      const v = ramp(inStep * 1.25, i / 6 - 0.25, i / 6); pulse(tokX(16, FEAT.x), TOKY - UP + 10, blockX(i), DEC_Y - BLOCKS[i][1] / 2 - 4, v, "#17877b");
-    }
-  }
+    label("lX", 1095, (ty + DEC_Y - 80) / 2 + 20, xA * (1 - ramp(t, T.zoom[0], T.zoom[0] + 0.4)));
+  } else label("lX", 0, 0, 0);
 
   // ---- the first block's latent: levels x along-track cells; + RoPE per column; + vertical PE per row
-  const gA = ease(ramp(t, T.grid[0] + 0.5, T.grid[1])) * fadeAll;
+  const gA = ease(ramp(t, T.grid[0] + 0.5, T.grid[1])) * fadeAll * (1 - inpA);
   if (gA > 0) {
     const { x, y, rows, cols, cw, ch } = GRID, x0 = x - cols * cw / 2, y0 = y - rows * ch / 2;
     const rIn = ease(ramp(t, ...T.ropeCIn)), vIn = ease(ramp(t, ...T.vpeIn));
@@ -343,17 +383,44 @@ function frame(t) {
       for (let k = 0; k < cols; k++) cube(x0 + k * cw + cw / 2, lerp(y0 - 34, y0 + ch / 2, rIn), 12, ropeCol(k), ra * (1 - rIn * 0.85));
       g.globalAlpha = ra * (1 - rIn); g.fillStyle = "#7b4fc9"; g.font = "600 22px system-ui"; g.fillText("+", x0 + cols * cw + 10, y0 - 26); g.globalAlpha = 1;
     }
-    label("lRope2", x0, y0 - 64, ra, "left");
+    label("lRope2", x0, y0 - 64, ra * (1 - inpA), "left");
     // vertical PE column left of the grid, then into the rows
     const va = ease(ramp(t, ...T.vpe)) * fadeAll;
     if (va > 0 && vIn < 1) {
       for (let j = 0; j < rows; j++) cube(lerp(x0 - 34, x0 + cw / 2, vIn), y0 + j * ch + ch / 2, 12, vpeCol(j), va * (1 - vIn * 0.85));
       g.globalAlpha = va * (1 - vIn); g.fillStyle = "#2f9e44"; g.font = "600 22px system-ui"; g.fillText("+", x0 - 58, y0 + rows * ch / 2 + 8); g.globalAlpha = 1;
     }
-    label("lVpe", x0, y0 + rows * ch + 26, va, "left");
+    label("lVpe", x0, y0 + rows * ch + 26, va * (1 - inpA), "left");
     frameRect(x, y, cols * cw + 6, rows * ch + 6, "#e07b1f", gA, 2.5);
   }
-  // the tokens, now with their RoPE, stay in view during the zoom (same colours as the columns)
+  // ---- inpainting: training curtain -> its kept columns + noise (+ mask) -> N steps -> prediction, kept columns unchanged
+  const IY = 650, IW = 330, IH = 104, XG = 300, XI = 800, XO = 1300;
+  const aG = ease(ramp(t, ...T.inpGT)) * fadeAll, aCols = ease(ramp(t, ...T.inpCols)) * fadeAll, aIn = ease(ramp(t, ...T.inpIn)) * fadeAll;
+  const ik = t < T.inpSteps ? 0 : Math.min(NSTEP, Math.floor((t - T.inpSteps) / 0.3) + 1), aOut = ease(ramp(t, T.inpEnd - 0.3, T.inpEnd + 0.2)) * fadeAll;
+  const curt = (cvs, x, a) => { if (a <= 0) return; g.globalAlpha = a; g.imageSmoothingEnabled = false; g.drawImage(cvs, x - IW / 2, IY - IH / 2, IW, IH); g.globalAlpha = 1; };
+  const marks = (x, a) => { if (a <= 0) return; g.globalAlpha = a; g.strokeStyle = "#1d6fd1"; g.lineWidth = 2.5;
+    let i = 0; while (i < A) { if (!KNOWN[i]) { i++; continue; } let j = i; while (j < A && KNOWN[j]) j++;
+      g.strokeRect(x - IW / 2 + i / A * IW, IY - IH / 2 - 4, (j - i) / A * IW, IH + 8); i = j; } g.globalAlpha = 1; };
+  curt(mixCanvas("gt", -1, 0), XG, aG); frameRect(XG, IY, IW, IH, "#1d6fd1", aG * (1 - aCols * 0.6), 2); marks(XG, aCols);
+  label("lGT", XG, IY - IH / 2 - 24, aG, "center");
+  arrow(XG + IW / 2 + 14, IY, XI - IW / 2 - 14, IY, "#1d6fd1", aIn);
+  curt(mixCanvas("in", Math.min(ik, NSTEP), 1), XI, aIn); frameRect(XI, IY, IW, IH, "#e07b1f", aIn, 2); marks(XI, aIn);
+  if (aIn > 0) {                                             // the mask channel under it: 1 on the known columns
+    g.globalAlpha = aIn; g.fillStyle = "#e8eef8"; g.fillRect(XI - IW / 2, IY + IH / 2 + 12, IW, 12); g.fillStyle = "#1d6fd1";
+    for (let a = 0; a < A; a++) if (KNOWN[a]) g.fillRect(XI - IW / 2 + a / A * IW, IY + IH / 2 + 12, IW / A + 0.5, 12);
+    g.globalAlpha = 1;
+  }
+  label("lIn", XI, IY - IH / 2 - 24, aIn, "center");
+  if (aIn > 0) { $("lStep").innerHTML = `<span class="m">C<sub>t</sub></span> <span class="d">t = ${(ik / NSTEP).toFixed(1)}</span>`; label("lStep", XI, IY + IH / 2 + 46, aIn * (t < T.inpEnd + 0.4 ? 1 : 0), "center"); }
+  arrow(XI + IW / 2 + 14, IY, XO - IW / 2 - 14, IY, "#e07b1f", aIn);
+  if (aIn > 0) label("lFlow", (XI + XO) / 2, IY + 30, aIn, "center");
+  curt(mixCanvas("out", NSTEP, 1), XO, aOut); frameRect(XO, IY, IW, IH, "#e07b1f", aOut, 2); marks(XO, aOut);
+  label("lOut", XO, IY - IH / 2 - 24, aOut, "center");
+
+  // caption
+  const cap = CAPS.find(([a, b]) => t >= a && t < b);
+  if ((cap ? cap[2] : "") !== capKey) { capKey = cap ? cap[2] : ""; $("cap").innerHTML = capKey; }
+  $("cap").style.opacity = (cap ? Math.min(ramp(t, cap[0], cap[0] + 0.4), 1 - ramp(t, cap[1] - 0.3, cap[1])) : 0) * (t > T.out[0] ? 1 - ramp(t, ...T.out) : 1);
 
   renderer.render(scene, camera);
 }
