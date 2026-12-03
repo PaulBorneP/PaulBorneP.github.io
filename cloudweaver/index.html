@@ -177,6 +177,9 @@ h3.sub { margin: 34px 0 8px; font-size: 20px; color: var(--ink); }
 @media (max-width: 860px) { .mgrid { grid-template-columns: 1fr; } }
 .mbox { border: 1px solid var(--line); padding: 14px 18px 12px; }
 .mbox .stat { padding: 0 0 8px !important; }
+.mbox.good { border-color: #257de0; border-width: 2px; }
+:root[data-theme=dark] .mbox.good { border-color: #338ced; }
+.stat .k .km { font-weight: 400; color: var(--dim); letter-spacing: 0.02em; }
 .mbox .bp h3 { display: none; }
 #results .pbox { margin-top: 14px; padding-bottom: 6px; }
 #results .pbox .phys-legend { margin: 2px 0 4px; }
@@ -426,9 +429,9 @@ pre.bib { border: 1px solid var(--line) !important; }
   <h2>Results</h2>
   <p>Against deterministic baselines, CloudWeaver keeps the same pointwise accuracy while its clouds are far more realistic.</p>
   <div class="mgrid">
-    <div class="mbox"><div class="stat"><div class="k">RMSE</div><div class="v">on par</div><div class="d">47.0 vs 45.6 mg/m³ (best baseline)</div></div><div class="mbars" id="bars0"></div></div>
-    <div class="mbox"><div class="stat"><div class="k">CRPS</div><div class="v">on par</div><div class="d">2.5 vs 2.5 mg/m³</div></div><div class="mbars" id="bars1"></div></div>
-    <div class="mbox"><div class="stat"><div class="k">KID</div><div class="v good">5–8× lower</div><div class="d">3.8 vs 26.1 (×10⁻³)</div></div><div class="mbars" id="bars2"></div></div>
+    <div class="mbox"><div class="stat"><div class="k">Accuracy <span class="km">· RMSE</span></div><div class="v">on par</div><div class="d">47.0 vs 45.6 mg/m³ (best baseline)</div></div><div class="mbars" id="bars0"></div></div>
+    <div class="mbox"><div class="stat"><div class="k">Calibration <span class="km">· CRPS</span></div><div class="v">on par</div><div class="d">2.5 vs 2.5 mg/m³</div></div><div class="mbars" id="bars1"></div></div>
+    <div class="mbox good"><div class="stat"><div class="k">Realism <span class="km">· KID</span></div><div class="v good">5–8× lower</div><div class="d">3.8 vs 26.1 (×10⁻³)</div></div><div class="mbars" id="bars2"></div></div>
   </div>
   <div class="mbox pbox"><h3 class="subh">Physical realism <span class="subd">· statistics along the ICN test tracks, against the observed clouds</span></h3>
   <div class="phys-legend" aria-hidden="true"><span class="lg obs"><i></i>Observed</span><span class="lg fdl"><i></i>FDL</span><span class="lg icn"><i></i>ICN</span><span class="lg ccic"><i></i>CCIC</span><span class="lg cw"><i></i>CloudWeaver</span></div>
