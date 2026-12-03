@@ -362,7 +362,10 @@ function frame(t) {
       const [px, py] = trackPt(tokIdx[k], ft), tx = tokX(k, ft.x), ty = TOKY - up;
       const x = lerp(px, tx, v), y = lerp(py, ty, v) - Math.sin(Math.PI * v) * 30, s = lerp(4, CUBE, v);
       const c = featCol(tokIdx[k]);
-      cube(x, y, s, rgbs(c), tokA, ropeMerged > 0.5 ? ropeCol(k) : null);
+      cube(x, y, s, rgbs(c), tokA);
+      if (ropeMerged > 0) {                                     // + the RoPE: its colour on the bottom-right half of the face, as in the denoiser's features
+        g.globalAlpha = tokA * ropeMerged; g.fillStyle = ropeCol(k); g.beginPath();
+        g.moveTo(x + s / 2, y - s / 2); g.lineTo(x + s / 2, y + s / 2); g.lineTo(x - s / 2, y + s / 2); g.fill(); g.globalAlpha = 1; }
     }
     label("lTok", tokX(0, ft.x) - 18, TOKY - up, ease(ramp(t, T.tok[1] - 0.4, T.tok[1])) * tokA, "right");
   }
