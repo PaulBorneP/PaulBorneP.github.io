@@ -134,7 +134,7 @@ main > section + section::before { content: ""; position: absolute; top: 0; left
 main > section { scroll-margin-top: 92px; }
 section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
 /* the first screen: how to move through the page; gone once the page moves */
-.navhint { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 7px; padding: 6px 14px;
+.navhint { position: absolute; right: 9px; bottom: 82px; z-index: 5; display: flex; align-items: center; gap: 7px; padding: 6px 14px;
   font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); pointer-events: none; transition: opacity 0.3s; white-space: nowrap; }
 .navhint .kb { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; font-weight: 700; }
 .navhint svg { width: 16px; height: 16px; animation: hintBob 1.6s ease-in-out infinite; }
