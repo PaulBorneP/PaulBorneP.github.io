@@ -16,7 +16,7 @@
 // light or dark: the reader's choice (saved, shared with the embedded viewer and animation), dark by default
 (() => { const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)");
   const apply = () => { let t = null; try { t = localStorage.getItem("cw-theme"); } catch (e) {}
-    root.dataset.theme = t === "dark" || t === "light" ? t : "dark"; dispatchEvent(new Event("cw-theme")); };
+    root.dataset.theme = t === "dark" || t === "light" ? t : (mq.matches ? "dark" : "light"); dispatchEvent(new Event("cw-theme")); };
   apply(); mq.addEventListener("change", apply); addEventListener("storage", (e) => { if (e.key === "cw-theme") apply(); });
   // the animations: video (default) or scroll, the reader's choice (the hero viewer's button)
   const anim = () => { let m = null; try { m = localStorage.getItem("cw-anim"); } catch (e) {} root.dataset.anim = m === "scroll" ? "scroll" : "video"; };
@@ -506,7 +506,7 @@ pre.bib { border: 1px solid var(--line) !important; }
       </div>
     </div>
     <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
-    <div class="scap">The <span class="ct">rendered top views</span> barely change, while the <span class="cc">vertical curtains</span> do: many 3D clouds explain the same image</div>
+    <div class="scap">When changing the seed, the <span class="ct">rendered top view</span> barely changes, while the <span class="cc">vertical curtains</span> do.</div>
   </div></div></div>
 </section>
 
