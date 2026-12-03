@@ -78,21 +78,19 @@ main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px sol
 main > section:first-child { border-top: 0; }
 :root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
 :root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
-/* the page bar: the paper's name, its sections and links, once the header has scrolled away */
-#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; gap: 22px; padding: 9px 24px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft);
-  transform: translateY(-100%); transition: transform 0.25s; font-size: 13.5px; }
+/* the page bar: the header's bottom row (title, links) carried down the page, a line for the progress */
+#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 8px 24px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft);
+  transform: translateY(-100%); transition: transform 0.2s; }
 #bar.on { transform: none; }
-main > section { scroll-margin-top: 44px; }
-section.pin > .pinw { top: 56px !important; }
-#bar .bt { font-weight: 700; color: var(--ink); white-space: nowrap; }
-#bar nav { display: flex; gap: 16px; flex: 1; overflow-x: auto; scrollbar-width: none; }
-#bar nav a { color: var(--dim); white-space: nowrap; }
-#bar nav a.cur { color: var(--ink); }
-#bar .bl { display: flex; gap: 8px; }
-#bar .bl a { padding: 3px 10px; border: 1px solid var(--soft); color: var(--ink); font-weight: 600; white-space: nowrap; }
-#bar .bl a.paper { background: #257de0; border-color: #257de0; color: #fff; }
-@media (max-width: 760px) { #bar nav { display: none; } #bar { justify-content: space-between; } }
+#bar .bt { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; min-width: 0; }
+#bar .bs { margin-left: 10px; font-weight: 400; font-size: 13.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+#bar .bl { display: flex; gap: 8px; flex-shrink: 0; }
+#bar .bl a { padding: 4px 11px; font-size: 13.5px; }
+#bar .bl svg { width: 14px; height: 14px; }
+#bar .prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
+@media (max-width: 900px) { #bar .bs { display: none; } }
+@media (max-width: 600px) { #bar .bl a:not(.paper) { display: none; } }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -804,19 +802,14 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
   } }
 </script>
-<div id="bar" aria-label="Page bar"><a class="bt" href="#">🧵 CloudWeaver</a><nav aria-label="Sections"></nav>
-  <div class="bl"><a class="paper" href="#" onclick="return false" title="The paper is coming soon">Paper</a><a href="https://github.com/PaulBorneP/CloudWeaver">Code</a><a href="https://source.coop/taco/3dclouds">Data</a></div></div>
+<div id="bar" aria-label="Page bar"><a class="bt" href="#"><span class="emo" aria-hidden="true">🧵</span> CloudWeaver<span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><div class="bl links"></div><i class="prog"></i></div>
 <script>
-// the page bar: appears once the header is gone; one link per visible section, the current one highlighted
-{ const bar = document.getElementById("bar"), nav = bar.querySelector("nav"), hero = document.querySelector("header.hero");
-  const SHORT = { "phys-sec": "Realism", seeds: "Diversity", time: "Time" };
-  const secs = [...document.querySelectorAll("main > section")].filter((s) => s.id && s.querySelector("h2") && s.offsetParent !== null && !["bibtex", "ack"].includes(s.id));
-  for (const s of secs) { const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = SHORT[s.id] || s.querySelector("h2").textContent.trim(); nav.appendChild(a); }
-  const links = [...nav.children];
-  const upd = () => { bar.classList.toggle("on", hero.getBoundingClientRect().bottom < 0);
-    let k = -1; secs.forEach((s, j) => { if (s.getBoundingClientRect().top < innerHeight * 0.4) k = j; });
-    links.forEach((a, j) => a.classList.toggle("cur", j === k)); };
-  addEventListener("scroll", upd, { passive: true }); upd(); }
+// the page bar: the header's bottom row (title left, links right) taken along once it scrolls past the top, with how far down the page we are
+{ const bar = document.getElementById("bar"), links = document.querySelector("header.hero .links"), prog = bar.querySelector(".prog");
+  bar.querySelector(".bl").innerHTML = links.innerHTML;
+  const upd = () => { bar.classList.toggle("on", links.getBoundingClientRect().top < 0);
+    const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
+  addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
 </body>
 </html>
