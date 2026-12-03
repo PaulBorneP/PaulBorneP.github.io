@@ -144,8 +144,9 @@ section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
 .navhint.gone { opacity: 0; }
 /* the diversity figure: its message under it, as the animations' captions; the top views outlined */
 .scap { margin-top: 14px; text-align: center; font-size: clamp(16px, 1.35vw, 21px); font-weight: 700; color: var(--ink); }
-.scap b { color: #338ced; }
-#seeds .sq { border-width: 2px; }
+.scap .ct { color: #f2a600; } .scap .cc { color: #338ced; }   /* the caption's words in the colours of the frames they name */
+#seeds .sq { border: 2.5px solid #f2a600; }                       /* top views: amber */
+#seeds .plot { border: 2.5px solid #338ced; }                     /* curtains: blue */
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -505,7 +506,7 @@ pre.bib { border: 1px solid var(--line) !important; }
       </div>
     </div>
     <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
-    <div class="scap">The rendered top views barely change, while the <b>vertical curtains</b> do: many 3D clouds explain the same image</div>
+    <div class="scap">The <span class="ct">rendered top views</span> barely change, while the <span class="cc">vertical curtains</span> do: many 3D clouds explain the same image</div>
   </div></div></div>
 </section>
 
