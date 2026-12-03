@@ -104,7 +104,7 @@ const $ = (id) => document.getElementById(id);
 const U = (p) => (window.CW_FILES || {})[p] || p;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
-$("cap").innerHTML = `Satellites see a cloud <b>from above</b> everywhere, and its <b>vertical structure</b> only along a thin curtain. CloudWeaver weaves the two into the <b>full 3D cloud</b>.`;
+$("cap").innerHTML = "";   // no caption: the section text says it
 
 // ---------------------------------------------------------------- data
 const img = (src, n = 4) => new Promise((ok, no) => {

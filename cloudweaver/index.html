@@ -93,6 +93,10 @@ main section h2 { font-size: clamp(28px, 2.6vw, 40px); font-weight: 800; letter-
 main > section { padding-top: 40px !important; }
 main > section.anim-sec, main > section.vid-sec { padding-top: 0 !important; }
 main > section .sticky { padding-top: 40px !important; }
+main > section .sticky { box-sizing: border-box; top: var(--barh, 92px); height: calc(100svh - var(--barh, 92px)); }   /* under the bar, its padding inside the screen's height */
+:root[data-anim=video] main > section.anim-sec .sticky { height: auto; }
+#bar .bt { flex: 1 1 0; min-width: 0; } #bar .bt .bs { min-width: 0; font-size: clamp(13px, 1.15vw, 18px); } #bar .bl { flex: none; }   /* the bar's first row never wraps: the subtitle gives way */
+main > section .sticky .anim { margin: 0 auto; }   /* right under its text: the free space goes below */
 main > section#anim { padding-top: 28px !important; }   /* no separator above Overview: its title kept clear of the bar instead */
 #ack::before { display: none; }
 #ack, #bibtex { min-height: 0 !important; }
@@ -128,7 +132,16 @@ main > section + section::before { content: ""; position: absolute; top: 0; left
 @media (max-width: 900px) { #bar .bs { font-size: 13px; max-width: 46vw; } }
 @media (max-width: 600px) { #bar .bl a:not(.paper) { display: none; } }
 main > section { scroll-margin-top: 92px; }
-section.pin > .pinw { top: 100px !important; }
+section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
+/* the first screen: how to move through the page; gone once the page moves */
+.navhint { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 7px; padding: 6px 14px;
+  font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); pointer-events: none; transition: opacity 0.3s; white-space: nowrap; }
+.navhint .kb { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; font-weight: 700; }
+.navhint svg { width: 16px; height: 16px; animation: hintBob 1.6s ease-in-out infinite; }
+@keyframes hintBob { 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .navhint svg { animation: none; } }
+@media (pointer: coarse) { .navhint .kb { display: none; } }
+.navhint.gone { opacity: 0; }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -250,7 +263,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 /* video mode: no stops at all, the page scrolls freely (the animations play on their own) */
 :root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: auto !important; }
 :root[data-anim=video] section.anim-sec .sticky, :root[data-anim=video] section.vid-sec .sticky { position: static; height: auto; min-height: 0; }
-:root[data-anim=video] section.vid-sec .sticky { height: 100svh; }
+:root[data-anim=video] section.vid-sec .sticky { height: calc(100svh - var(--barh, 92px)); }
 :root[data-anim=video] section.pin::after { display: none; }
 :root[data-anim=video] section.pin > .pinw { position: static; }
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
@@ -309,7 +322,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 :root { --w: max(960px, 80vw); }   /* the column: a share of the window, so it grows on large screens */
 .wide { max-width: var(--w); margin: 0 auto; }                                   /* figures in the same centred column as the text */
 .anim, .sframe { border: 0 !important; background: transparent !important; }   /* no frame: only the 3D viewers keep one */
-.sframe { padding: 6px 0 12px !important; }
+.sframe { padding: 6px 0 24px !important; }
 /* one style for every section's intro text, and one for the smaller text under it */
 main section .kick, #results > .pinw > p:first-of-type { font: 400 17px/1.55 var(--font); color: var(--text); margin: 4px 0 14px; max-width: none; }
 main section .kick b, #results > .pinw > p:first-of-type b { font-weight: 650; color: var(--ink); }
@@ -329,6 +342,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 <header class="hero">
   <div class="media">
     <!-- TODO 3D cloud animation; for now the 3D viewer -->
+    <div class="navhint" id="navhint"><span class="kb">←</span><span class="kb">→</span> or scroll to explore the page<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
     <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
       <h1><span class="emo" aria-hidden="true">🧵</span> CloudWeaver</h1>
@@ -917,6 +931,22 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     const rest = document.documentElement.scrollHeight - (b.getBoundingClientRect().top + scrollY);
     const need = innerHeight - bh - rest; if (need > 0) f.style.paddingBottom = `${56 + need}px`; };
   addEventListener("load", endPad); addEventListener("resize", endPad); setTimeout(endPad, 1500);
+  // the animations sized to what is left of the screen once a section has landed under the bar: its title and text above,
+  // its slider and a margin below, whatever the screen and however the text wraps
+  const fit = () => {
+    const was = bar.classList.contains("on"); bar.classList.add("on"); const bh = bar.offsetHeight; if (!was) bar.classList.remove("on");
+    document.documentElement.style.setProperty("--barh", bh + "px");
+    for (const f of document.querySelectorAll("main section .anim, #time .tview")) {
+      const s = f.closest("section"), col = f.parentElement.clientWidth;
+      f.style.width = "100%"; const off = f.getBoundingClientRect().top - (f.closest(".sticky") || s).getBoundingClientRect().top;   // from where the section lands (the sticky part may be stuck lower)
+      const under = (s.querySelector(".scrub") ? 34 : 0) + 28;
+      const h = innerHeight - bh - off - under;
+      f.style.setProperty("width", `${Math.max(320, Math.min(col, h * 16 / 9))}px`, "important"); }
+  };
+  addEventListener("load", fit); addEventListener("resize", fit); setTimeout(fit, 1200);
+  addEventListener("storage", (e) => { if (e.key === "cw-anim") setTimeout(fit, 50); });
+  new MutationObserver(() => setTimeout(fit, 50)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-anim"] });
+  window.cwFit = fit;
   window.cwLand = (s) => {
     const was = bar.classList.contains("on"); bar.classList.add("on");          // measured as docked (the section row shown)
     const bh = bar.offsetHeight, L = pairs[1][0].getBoundingClientRect(), D = pairs[1][1].getBoundingClientRect(); if (!was) bar.classList.remove("on");
@@ -938,5 +968,6 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     prog.style.transform = `scaleX(${bar.classList.contains("on") && k >= 0 ? (k + 1) / cells.length : 0})`; };
   addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
+<script>{ const h = document.getElementById("navhint"); const u = () => h.classList.toggle("gone", scrollY > 40); addEventListener("scroll", u, { passive: true }); u(); }</script>
 </body>
 </html>
