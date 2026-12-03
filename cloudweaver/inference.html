@@ -405,10 +405,6 @@ function frame(t) {
   const aP = k >= 0 ? ease(ramp(ts, 0.1, 0.35)) * fadeL : 0;
   if (aP > 0) {
     const landed = ts > 0.8;
-    fx.globalAlpha = aP; fx.imageSmoothingEnabled = false; fx.drawImage(noiseIn(k, landed, Math.floor(stepU * 10) / 10), NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
-    fx.strokeStyle = COL.ink; fx.lineWidth = 1.5; fx.strokeRect(NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
-    if (landed) { fx.fillStyle = COL.acc; for (const { s: sa } of CROSS[k]) fx.fillRect(NP.x - NP.w / 2 + sa * NP.w - 1.5, NP.y - NP.h / 2, 3, 8); }
-    fx.globalAlpha = 1;
     arrowOn(fx, NP.x, NP.y - NP.h / 2, NET.x, NET.y + NET.h / 2, aP);
     // the flights: each crossing's column, from its post in the box down to its place in the noise
     const u = ease(ramp(ts, 0.35, 0.8)), gl0 = parseFloat(glc.style.left) || 620;
@@ -418,6 +414,11 @@ function frame(t) {
       for (let lv = 0; lv < L; lv++) { const r = CURT[k][lv * NS + i] * 3; fx.fillStyle = `rgb(${LUT[r]},${LUT[r + 1]},${LUT[r + 2]})`; fx.fillRect(cx - 2.5, cy - hh / 2 + lv / L * hh, 5, hh / L + 0.5); }
       fx.strokeStyle = COL.acc; fx.lineWidth = 1.5; fx.strokeRect(cx - 3, cy - hh / 2, 6, hh);
     }
+    // the noise on top: the columns slide into it rather than over it
+    fx.globalAlpha = aP; fx.imageSmoothingEnabled = false; fx.drawImage(noiseIn(k, landed, Math.floor(stepU * 10) / 10), NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
+    fx.strokeStyle = COL.ink; fx.lineWidth = 1.5; fx.strokeRect(NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
+    if (landed) { fx.fillStyle = COL.acc; for (const { s: sa } of CROSS[k]) fx.fillRect(NP.x - NP.w / 2 + sa * NP.w - 1.5, NP.y - NP.h / 2, 3, 8); }
+    fx.globalAlpha = 1;
   }
   label("lNoise", NP.x, NP.y + NP.h / 2 + 22, aP, "center");
   volMat.uniforms.uCamLocal.value.copy(camera.position).applyMatrix4(volBox.matrixWorld.clone().invert());
