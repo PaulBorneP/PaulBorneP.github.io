@@ -242,9 +242,9 @@ body.scroll #stage { touch-action: pan-y; }
     try {
       // hero: the 30 single-tile scenes; ?large=1 the 4 x 4-tile ones (~2500 km, data/large)
       if (HERO && new URLSearchParams(location.search).has("large")) SCENES = (await getJSON(DATA + "large/scenes.json")).map((x) => ({ ...x, row: x.key,
-        top: `large/${x.key}/t0.png`, vol: `large/${x.key}/f0.png` }));
+        top: `large/${x.key}/t0.webp`, vol: `large/${x.key}/f0.webp` }));
       else SCENES = (await getJSON(DATA + "scenes/scenes.json")).map((x) => ({ ...x,
-        top: `scenes/s${x.row}/topview.png`, vol: `scenes/s${x.row}/f0.png`, w_km: 768, h_km: 768 }));
+        top: `scenes/s${x.row}/topview.webp`, vol: `scenes/s${x.row}/f0.webp`, w_km: 768, h_km: 768 }));
       if (!SCENES.length) throw new Error("no scenes");
     }
     catch (e) { status.classList.add("err"); status.textContent = `Could not load the scenes (${e.message})`; return; }
@@ -594,6 +594,8 @@ body.scroll #stage { touch-action: pan-y; }
       while (vols.size > VOL_CACHE) vols.delete(vols.keys().next().value);
       return p;
     };
+    // slow connections (or data saver): fewer bytes, as below
+    const NET = navigator.connection, SLOW = !!NET && (NET.saveData || /(^|-)(2g|3g)$/.test(NET.effectiveType || ""));
     async function showScene(row) {
       const s = SCENES.find((x) => x.row === row) || SCENES[0];
       if (mode === "scenes" && scene && scene.row === s.row) return;
@@ -611,8 +613,9 @@ body.scroll #stage { touch-action: pan-y; }
       const ext0 = EXT.join(); resize(s, 768); if (EXT.join() !== ext0) setView(HERO ? "fill" : "teaser"); upload(top, vol);
       if (fadeIn) requestAnimationFrame(() => requestAnimationFrame(() => {
         fade.style.transition = "opacity 1.6s ease-in-out"; fade.style.opacity = "0"; }));
-      const i = SCENES.indexOf(s);
-      for (const d of [1, -1]) getVol(SCENES[(i + d + SCENES.length) % SCENES.length].row).catch(() => {});
+      // the next scene, ahead of the carousel: only once the page has loaded and settled, never on a slow connection
+      const i = SCENES.indexOf(s), pre = () => getVol(SCENES[(i + 1) % SCENES.length].row).catch(() => {});
+      if (!SLOW) { if (document.readyState === "complete") setTimeout(pre, 2500); else addEventListener("load", () => setTimeout(pre, 2500), { once: true }); }
     }
     // the frame on screen, copied into #fade (drawn and read in the same task, so no preserveDrawingBuffer)
     const fade = $("fade"), fctx = fade.getContext("2d");
@@ -633,23 +636,24 @@ body.scroll #stage { touch-action: pan-y; }
     const serVol = (k) => {
       const id = `${SER.key}/${k}`;
       let p = serVols.get(id);
-      if (!p) { const sc = SER.scene; p = loadBitmap(`${SER.key}/f${k}.png`).then((b) => atlasToVolume(b, sc)); serVols.set(id, p); p.catch(() => serVols.delete(id)); }
+      if (!p) { const sc = SER.scene; p = loadBitmap(`${SER.key}/f${k}.webp`).then((b) => atlasToVolume(b, sc)); serVols.set(id, p); p.catch(() => serVols.delete(id)); }
       while (serVols.size > (SCROLL ? 80 : 24)) serVols.delete(serVols.keys().next().value);
       return p;
     };
     const serPaint = () => serRange.style.setProperty("--p", `${SER.scene.n > 1 ? serK / (SER.scene.n - 1) * 100 : 0}%`);
     async function showSeries(k) {
       const sc = SER.scene;
-      k = Math.max(0, Math.min(sc.n - 1, k | 0)); serK = k; const tok = ++sceneToken;
+      k = Math.max(0, Math.min(sc.n - 1, k | 0)); if (SLOW) k -= k % 2;   // slow connection: every second image
+      serK = k; const tok = ++sceneToken;
       serRange.value = String(k); serPaint();
       $("serTime").textContent = `${sc.labels[k]} UTC`;
       $("date").textContent = fmtDate(sc.date + " " + sc.labels[k]);
       let top, vol;
-      try { [top, vol] = await Promise.all([loadBitmap(`${SER.key}/t${k}.png`), serVol(k)]); }
+      try { [top, vol] = await Promise.all([loadBitmap(`${SER.key}/t${k}.webp`), serVol(k)]); }
       catch (e) { if (tok === sceneToken) { status.hidden = false; status.classList.add("err"); status.textContent = `Could not load this image (${e.message})`; } return; }
       if (tok !== sceneToken) return;
       resize(sc, sc.side_km); upload(top, vol);
-      for (const d of [1, 2, 3]) if (k + d < sc.n) serVol(k + d).catch(() => {});
+      for (const d of SLOW ? [2] : [1, 2, 3]) if (k + d < sc.n) serVol(k + d).catch(() => {});
     }
     const serStop = () => { serRun++; clearTimeout(serTimer); serTimer = null; serPlay.classList.remove("on"); serPlay.setAttribute("aria-label", "Play"); };
     const serStart = () => {
@@ -685,7 +689,7 @@ body.scroll #stage { touch-action: pan-y; }
       serRange.max = String(s.scene.n - 1);
       if (SCROLL) {                                     // the page's scroll sets the frame; preload them all, one at a time
         showSeries(Math.round(scrollP * (s.scene.n - 1)));
-        (async () => { for (let k = 0; k < s.scene.n && SER === s; k++) { await serVol(k).catch(() => {}); await new Promise((r) => setTimeout(r, 30)); } })();
+        (async () => { for (let k = 0; k < s.scene.n && SER === s; k += SLOW ? 2 : 1) { await serVol(k).catch(() => {}); await new Promise((r) => setTimeout(r, 30)); } })();   // in order, one at a time (every second one when slow)
         return;
       }
       const run = serRun;

@@ -147,6 +147,10 @@ section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
 .scap .ct { color: #f2a600; } .scap .cc { color: #338ced; }   /* the caption's words in the colours of the frames they name */
 #seeds .sq { border: 2.5px solid #f2a600; }                       /* top views: amber */
 #seeds .plot { border: 2.5px solid #338ced; }                     /* curtains: blue */
+/* a figure still loading: a quiet word in its frame */
+.anim.loading::before, .tview.loading::before { content: "Loading…"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--dim); letter-spacing: 0.04em; z-index: 0; }
+.anim.loading::after, .tview.loading::after { content: ""; position: absolute; left: 50%; top: calc(50% + 18px); width: 80px; height: 2px; margin-left: -40px; background: linear-gradient(90deg, transparent, #338ced, transparent); background-size: 200% 100%; animation: ldBar 1.2s linear infinite; }
+@keyframes ldBar { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -408,7 +412,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   <div class="sticky"><div class="wide">
     <div class="ahead"><h2>Overview</h2>
     <p class="kick">From one satellite image, a deterministic model predicts a single blurry average; CloudWeaver generates <b>many plausible 3D clouds</b>, each consistent with the image and with the observed curtain.</p></div>
-    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
+    <div class="anim"><iframe id="animFrame" data-src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
@@ -417,7 +421,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   <div class="wide pinw" style="display: block">
     <div class="ahead"><h2>Data</h2>
     <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce the <b>full 3D cloud</b>.</p></div>
-    <div class="anim"><iframe id="dataFrame" src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
+    <div class="anim"><iframe id="dataFrame" data-src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
   </div>
 </section>
 
@@ -433,7 +437,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   <div class="sticky"><div class="wide">
     <div class="ahead"><h2>Training</h2>
     <p class="kick">While the desired output is a dense 3D volume, training data provide only sparse vertical curtains acquired by active sensors along satellite tracks. We therefore learn to <b>generate vertical curtains</b> along arbitrary lines of the top-view image: a conditional flow-matching model, supervised by observed radar and LiDAR curtains.</p></div>
-    <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
+    <div class="anim"><iframe id="trainFrame" data-src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
@@ -453,7 +457,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   <div class="sticky"><div class="wide">
     <div class="ahead"><h2>Inference</h2>
     <p class="kick">We extend this generator to 3D by <b>sequentially sampling intersecting curtains</b>: each new curtain is conditioned on previously generated values, so that it agrees exactly with them at their intersections. The remaining gaps are filled by nearest-neighbor interpolation.</p></div>
-    <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
+    <div class="anim"><iframe id="infFrame" data-src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
 </section>
@@ -514,7 +518,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   <div class="sticky"><div class="wide">
     <div class="ahead full"><h2>Temporal evolution</h2>
     <p class="kick">MSG / SEVIRI takes an image every 15 minutes: generating a 3D cloud for each one lets us <b>follow the cloud's evolution in 3D</b>.<span class="m-scroll"> Scroll to move through time.</span></p></div>
-    <div class="tview"><iframe id="timeFrame" src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time" loading="lazy"></iframe></div>
+    <div class="tview"><iframe id="timeFrame" data-src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time"></iframe></div>
   </div></div>
 </section>
 
@@ -975,5 +979,15 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
 <script>{ const h = document.getElementById("navhint"); const u = () => h.classList.toggle("gone", scrollY > 40); addEventListener("scroll", u, { passive: true }); u(); }</script>
+<script>
+// the figures load when their section comes within a screen of view, not with the page; until then, and while they
+// load, their frame says so
+{ const frames = [...document.querySelectorAll("main iframe[data-src]")];
+  const load = (f) => { if (f.src) return; f.closest(".anim, .tview")?.classList.add("loading"); f.addEventListener("load", () => f.closest(".anim, .tview")?.classList.remove("loading"), { once: true }); f.src = f.dataset.src; };
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { const f = e.target.__frame; load(f); io.unobserve(e.target); } }, { rootMargin: "60% 0px 60% 0px" });
+  for (const f of frames) f.closest(".anim, .tview")?.classList.add("loading");
+  const start = () => { for (const f of frames) { const s = f.closest("section"); s.__frame = f; io.observe(s); } };   // after the first screen has loaded
+  if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true }); }
+</script>
 </body>
 </html>

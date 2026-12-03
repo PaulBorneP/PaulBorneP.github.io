@@ -121,7 +121,7 @@ function pixels(i) {
 }
 const [MV, MT] = await Promise.all([getJSON(U("data/method/scene.json")), getJSON(U("data/training/scene.json"))]);
 const LUT = new Uint8Array(MT.turbo.match(/../g).map((h) => parseInt(h, 16)));
-const [topI, tgtI, volI] = await Promise.all([img(U("data/method/topview.png")), img(U("data/training/target.png")), img(U("data/method/cw0.png"))]);
+const [topI, tgtI, volI] = await Promise.all([img(U("data/method/topview.webp")), img(U("data/training/target.png")), img(U("data/method/cw0.webp"))]);
 
 // ---------------------------------------------------------------- scene: three groups along x
 const glc = $("gl"), VW = 1600, VH = 900;

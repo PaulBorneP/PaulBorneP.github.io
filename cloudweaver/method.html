@@ -213,8 +213,8 @@ function pixels(i) {
 const M = await (await fetch(U(DATA + "scene.json"))).json();
 const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
 const VOLS = ["fdl", ...range(NM).map((k) => `cw${k}`)];
-$("topImg").src = U(DATA + "topview.png");
-const [curtImg, topTex, ...volImgs] = await Promise.all([img(U(DATA + "curtains.png")), img(U(DATA + "topview.png")), ...VOLS.map((v) => img(U(DATA + v + ".png")))]);
+$("topImg").src = U(DATA + "topview.webp");
+const [curtImg, topTex, ...volImgs] = await Promise.all([img(U(DATA + "curtains.webp")), img(U(DATA + "topview.webp")), ...VOLS.map((v) => img(U(DATA + v + ".webp")))]);
 const CURT = pixels(curtImg), L = M.L, A = M.A;
 const ROW = { obs: 0, fdl: 1 }; range(NM).forEach((k) => (ROW[`cw${k}`] = 2 + k));
 

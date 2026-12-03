@@ -150,8 +150,8 @@ function pixels(i) {
 }
 const M = await getJSON(U("data/method/scene.json"));
 const LUT = new Uint8Array(M.turbo.match(/../g).map((h) => parseInt(h, 16)));
-$("topImg").src = U("data/method/topview.png");
-const [topI, featI, volI] = await Promise.all([img(U("data/method/topview.png")), img(U("data/training/features.png")), img(U("data/method/cw0.png"))]);
+$("topImg").src = U("data/method/topview.webp");
+const [topI, featI, volI] = await Promise.all([img(U("data/method/topview.webp")), img(U("data/training/features.png")), img(U("data/method/cw0.webp"))]);
 // the volume: [L, H, W] in the viewer's [0, 1] ramp of log10 IWC, level 0 = the top
 const L = M.L, W = M.W, H = M.H, VOL = new Uint8Array(W * H * L);
 { const { v, w } = pixels(volI), C = M.cols;
