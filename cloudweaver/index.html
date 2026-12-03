@@ -78,15 +78,18 @@ main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px sol
 main > section:first-child { border-top: 0; }
 :root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
 :root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
-/* the header's last row (name + subtitle, links): in the page's flow under the header, it scrolls up and then stays at the top */
-.hero { height: calc(100svh - 58px) !important; min-height: 460px; }
-#bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 10px 24px; height: 58px; box-sizing: border-box;
-  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft); }
+/* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
+   it is drawn left to right with the reading progress */
+#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 10px 24px; height: 58px; box-sizing: border-box; pointer-events: none; }
+#bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.2s; }
+#bar.on::before { opacity: 1; }
+#bar .bt, #bar .bl { visibility: hidden; }
+#bar .bt.on, #bar .bl.on { visibility: visible; pointer-events: auto; }
 #bar .bt { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 17px; color: var(--ink); white-space: nowrap; min-width: 0; }
 #bar .bt:hover { text-decoration: none; }
 #bar .bs { margin-left: 10px; font-weight: 400; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 #bar .bl { flex-shrink: 0; }
-#bar .prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
+#bar .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
 @media (max-width: 900px) { #bar .bs { display: none; } }
 @media (max-width: 600px) { #bar .bl a:not(.paper) { display: none; } }
 main > section { scroll-margin-top: 58px; }
@@ -252,6 +255,7 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
     <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
       <h1><span class="emo" aria-hidden="true">🧵</span> CloudWeaver</h1>
+      <div class="sub">Generative 3D Cloud Reconstruction from a Single Satellite Image</div>
     </div>
   </div>
   <div class="bottom">
@@ -270,10 +274,15 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
       <span><sup>4</sup> LOA, UMR 8518, CNRS, Univ. Lille</span>
     </div>
     </div>
+    <nav class="links" aria-label="Links">
+      <a class="paper" href="#" aria-disabled="true" title="The paper is coming soon" onclick="return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper</a>
+      <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
+      <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
+      <a href="viewer.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
+    </nav>
   </div>
 </header>
-<div id="bar"><a class="bt" href="#"><span class="emo" aria-hidden="true">🧵</span> CloudWeaver<span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a>
-    <nav class="bl links" aria-label="Links">
+<div id="bar" aria-hidden="true"><a class="bt" href="#"><span class="emo">🧵</span> CloudWeaver<span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><nav class="bl links">
       <a class="paper" href="#" aria-disabled="true" title="The paper is coming soon" onclick="return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper</a>
       <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
@@ -804,9 +813,15 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   } }
 </script>
 <script>
-// the reading progress, on the line under the bar
-{ const prog = document.querySelector("#bar .prog");
-  const upd = () => { const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
+// the header's subtitle and links are caught by the bar when they reach it: the original hides, the bar's copy shows in its place
+{ const bar = document.getElementById("bar"), prog = bar.querySelector(".prog");
+  const pairs = [[document.querySelector("header.hero .sub"), bar.querySelector(".bt")], [document.querySelector("header.hero .links"), bar.querySelector(".bl")]];
+  const upd = () => { let any = false;
+    for (const [src, dst] of pairs) { const r = src.getBoundingClientRect(), d = dst.getBoundingClientRect();
+      const on = r.top + r.height / 2 <= d.top + d.height / 2;            // its middle has reached the bar's
+      dst.classList.toggle("on", on); src.style.visibility = on ? "hidden" : ""; any ||= on; }
+    bar.classList.toggle("on", any);
+    const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${any && m > 0 ? scrollY / m : 0})`; };
   addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
 </body>
