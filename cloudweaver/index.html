@@ -78,19 +78,19 @@ main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px sol
 main > section:first-child { border-top: 0; }
 :root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
 :root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
-/* the page bar: the header's bottom row (title, links) carried down the page, a line for the progress */
-#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 8px 24px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft);
-  transform: translateY(-100%); transition: transform 0.2s; }
-#bar.on { transform: none; }
-#bar .bt { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 16px; color: var(--ink); white-space: nowrap; min-width: 0; }
-#bar .bs { margin-left: 10px; font-weight: 400; font-size: 13.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
-#bar .bl { display: flex; gap: 8px; flex-shrink: 0; }
-#bar .bl a { padding: 4px 11px; font-size: 13.5px; }
-#bar .bl svg { width: 14px; height: 14px; }
+/* the header's last row (name + subtitle, links): in the page's flow under the header, it scrolls up and then stays at the top */
+.hero { height: calc(100svh - 58px) !important; min-height: 460px; }
+#bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 10px 24px; height: 58px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft); }
+#bar .bt { display: flex; align-items: baseline; gap: 6px; font-weight: 700; font-size: 17px; color: var(--ink); white-space: nowrap; min-width: 0; }
+#bar .bt:hover { text-decoration: none; }
+#bar .bs { margin-left: 10px; font-weight: 400; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+#bar .bl { flex-shrink: 0; }
 #bar .prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
 @media (max-width: 900px) { #bar .bs { display: none; } }
 @media (max-width: 600px) { #bar .bl a:not(.paper) { display: none; } }
+main > section { scroll-margin-top: 58px; }
+section.pin > .pinw { top: 70px !important; }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -252,7 +252,6 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
     <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
       <h1><span class="emo" aria-hidden="true">🧵</span> CloudWeaver</h1>
-      <div class="sub">Generative 3D Cloud Reconstruction from a Single Satellite Image</div>
     </div>
   </div>
   <div class="bottom">
@@ -271,14 +270,16 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
       <span><sup>4</sup> LOA, UMR 8518, CNRS, Univ. Lille</span>
     </div>
     </div>
-    <nav class="links" aria-label="Links">
+  </div>
+</header>
+<div id="bar"><a class="bt" href="#"><span class="emo" aria-hidden="true">🧵</span> CloudWeaver<span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a>
+    <nav class="bl links" aria-label="Links">
       <a class="paper" href="#" aria-disabled="true" title="The paper is coming soon" onclick="return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper</a>
       <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
       <a href="viewer.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
     </nav>
-  </div>
-</header>
+<i class="prog"></i></div>
 
 <main class="wrap">
 <!-- hidden for now
@@ -802,13 +803,10 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
   } }
 </script>
-<div id="bar" aria-label="Page bar"><a class="bt" href="#"><span class="emo" aria-hidden="true">🧵</span> CloudWeaver<span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><div class="bl links"></div><i class="prog"></i></div>
 <script>
-// the page bar: the header's bottom row (title left, links right) taken along once it scrolls past the top, with how far down the page we are
-{ const bar = document.getElementById("bar"), links = document.querySelector("header.hero .links"), prog = bar.querySelector(".prog");
-  bar.querySelector(".bl").innerHTML = links.innerHTML;
-  const upd = () => { bar.classList.toggle("on", links.getBoundingClientRect().top < 0);
-    const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
+// the reading progress, on the line under the bar
+{ const prog = document.querySelector("#bar .prog");
+  const upd = () => { const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
   addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
 </body>
