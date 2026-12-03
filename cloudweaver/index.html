@@ -74,15 +74,15 @@ p { margin: 0 0 14px; }
 /* the scrubbers show only while the pointer is over their animation (always on touch screens) */
 @media (hover: hover) { .scrub { opacity: 0; transition: opacity 0.25s; } .wide:has(.anim:hover) .scrub, .scrub:hover, .scrub:focus-visible { opacity: 1; } }
 /* one section per screen, a hairline between sections */
-main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px solid var(--line); }
-main > section:first-child { border-top: 0; }
-:root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
-:root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
+main > section { min-height: 100svh; box-sizing: border-box; position: relative; }
+main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(40%, 420px); transform: translateX(-50%); height: 2px; background: var(--ink); opacity: 0.45; }
 /* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
    it is drawn left to right with the reading progress */
 #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 10px 24px; height: 58px; box-sizing: border-box; pointer-events: none; }
 #bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.2s; }
 #bar.on::before { opacity: 1; }
+#bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink); opacity: 0; transition: opacity 0.2s; }
+#bar.on::after { opacity: 0.55; }
 #bar .bt, #bar .bl { visibility: hidden; }
 #bar .bt.on, #bar .bl.on { visibility: visible; pointer-events: auto; }
 #bar .bt { display: flex; align-items: center; white-space: nowrap; min-width: 0; color: var(--ink); }
@@ -90,7 +90,8 @@ main > section:first-child { border-top: 0; }
 #bar .bs { padding: 3px 10px; background: var(--panel); border: 1px solid var(--line); font-size: clamp(15px, 1.7vw, 20px); color: var(--text); overflow: hidden; text-overflow: ellipsis; }   /* as the header's subtitle */
 /* the name fills in from the left once the header's big title has left the screen */
 #bar .bn { display: inline-block; overflow: hidden; max-width: 0; font-weight: 700; color: var(--ink); transition: max-width 0.45s ease, margin 0.45s ease; }
-#bar.named .bn { max-width: 190px; margin-right: 12px; }
+#bar.named .bn { max-width: 210px; margin-right: 12px; padding-right: 12px; border-right: 1px solid var(--soft); }
+#bar .prog { z-index: 1; }
 #bar .bs { display: inline-flex; align-items: center; }
 #bar .bl { flex-shrink: 0; }
 #bar .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
@@ -247,7 +248,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .kick, .lead { font-weight: 300; }
 .stat { border: 0 !important; background: transparent !important; padding: 4px 0 !important; }   /* the stat tiles unframed too */
 .stat .k { font-weight: 300; letter-spacing: 0.12em; }
-pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; background: transparent !important; padding-left: 18px !important; }
+pre.bib { border: 1px solid var(--line) !important; }
 #copy { border-color: var(--soft) !important; background: transparent !important; }
 </style>
 </head>
@@ -305,8 +306,8 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
 <!-- hidden for now
 <section id="idea">
   <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
-  <!-- method animation (method.html): image -> FDL (deterministic) -> blurry 3D, read along the CloudSat track;
-       then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
+  <!~~ method animation (method.html): image -> FDL (deterministic) -> blurry 3D, read along the CloudSat track;
+       then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. ~~>
 </section>
 -->
 
