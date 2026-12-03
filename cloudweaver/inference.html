@@ -97,7 +97,7 @@ addEventListener("DOMContentLoaded", () => {
   <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· once per image</span></div>
   <div class="lbl p" id="lNet">denoiser <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
   <div class="lbl" id="lCount"></div>
-  <div class="lbl" id="lNN">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
+  <div class="lbl" id="lNN" style="display:none">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
   <div class="lbl" id="lNoise">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span> <span class="d">+ given columns</span> <span class="m" data-k="Rn">ℛ<sub>n</sub></span></div>
   <div class="lbl" id="lGiven">given columns <span class="m" data-k="Rn">ℛ<sub>n</sub></span> <span class="d">· where earlier curtains cross</span></div>
   <div id="cap"></div>
@@ -132,7 +132,6 @@ const CAPS = [
   [T.cur(1), T.fast[0], `Each new curtain is given the values of the earlier ones <b>where they cross</b>, and generates the rest`],
   [T.fast[0], T.nn[0], `And so on, for <b>200 curtains</b>`],
   [T.nn[0], T.render[0], `<b>Nearest neighbour</b>: the voxels between the curtains take the value of the closest one`],
-  [T.render[0], T.end + 1, `A full <b>3D cloud</b>, from a single satellite image`],
 ];
 
 // ---------------------------------------------------------------- data
