@@ -189,12 +189,16 @@ const NPW = 280, NPH = 88, GR = 4, GC = NPW / GR, GRW = Math.round(NPH / GR);
 const noiseCv = { c: Object.assign(document.createElement("canvas"), { width: NPW, height: NPH }), key: "" };
 function noiseIn(k, landed, s = 0) {
   const key = `${k}|${landed}|${s}`; if (noiseCv.key === key) return noiseCv.c; noiseCv.key = key;
-  const x = noiseCv.c.getContext("2d"), gh = NPH / GRW;
-  for (let r = 0; r < GRW; r++) for (let c = 0; c < GC; c++) {
-    const i = Math.round((c + 0.5) / GC * (NS - 1)), lv = Math.round((r + 0.5) / GRW * (L - 1)), o = lv * NS + i;
-    const v = Math.round(lerp(NOISE[o], CURT[k][o], s)) * 3;
-    x.fillStyle = `rgb(${LUT[v]},${LUT[v + 1]},${LUT[v + 2]})`; x.fillRect(c * GR, r * gh, GR, gh + 0.5);
+  const x = noiseCv.c.getContext("2d"), gh = NPH / GRW, im = x.createImageData(NPW, NPH);
+  // each canvas pixel: the noise of its grain, moving to the curtain at full resolution
+  for (let py = 0; py < NPH; py++) for (let px = 0; px < NPW; px++) {
+    const c = Math.min(GC - 1, Math.floor(px / GR)), r = Math.min(GRW - 1, Math.floor(py / gh));
+    const on = Math.round((r + 0.5) / GRW * (L - 1)) * NS + Math.round((c + 0.5) / GC * (NS - 1));
+    const o = Math.min(L - 1, Math.floor(py / NPH * L)) * NS + Math.min(NS - 1, Math.floor(px / NPW * NS));
+    const v = Math.round(lerp(NOISE[on], CURT[k][o], s)) * 3;
+    im.data.set([LUT[v], LUT[v + 1], LUT[v + 2], 255], 4 * (py * NPW + px));
   }
+  x.putImageData(im, 0, 0);
   if (landed) for (const { s: sa } of CROSS[k]) { const i = Math.round(sa * (NS - 1));
     for (let lv = 0; lv < L; lv++) { const v = CURT[k][lv * NS + i] * 3; x.fillStyle = `rgb(${LUT[v]},${LUT[v + 1]},${LUT[v + 2]})`; x.fillRect(sa * NPW - 2.5, lv / L * NPH, 5, NPH / L + 0.5); } }
   return noiseCv.c;
@@ -304,7 +308,7 @@ readCol(); addEventListener("cw-theme", readCol);
 const GAP = 70;                                                 // between image, encoder, features, U-Net and the volume
 const IMG = { x: 105, y: 200, s: 150 }, ENC = { x: 105 + 75 + GAP + 75, y: 200, w: 150, h: 64 };
 const FEAT = { x: ENC.x + 75 + GAP + 130 * Math.SQRT1_2, y: 200, s: 130 }, FEAT_B = 200 + 130 * Math.SQRT1_2 / 2 + 30;   // its stack's bottom
-const NET = { x: FEAT.x, y: FEAT_B + GAP + 32, w: 150, h: 64 }, VOL_L = FEAT.x + 75 + GAP;   // where the volume's left edge sits
+const NET = { x: FEAT.x, y: FEAT_B + GAP + 32, w: 172, h: 64 }, VOL_L = FEAT.x + 86 + GAP;   // where the volume's left edge sits
 const iso = (f, u, v) => { const c = Math.SQRT1_2, px = (u - 0.5) * f.s, py = (v - 0.5) * f.s; return [f.x + c * px - c * py, f.y + 0.5 * (c * px + c * py)]; };
 const PAD = 14;                                                 // arrows from edge to edge, the same padding at both ends
 function arrow(x1, y1, x2, y2, a = 1) {
