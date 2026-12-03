@@ -19,6 +19,7 @@
   anim(); addEventListener("storage", (e) => { if (e.key === "cw-anim") anim(); }); addEventListener("message", (e) => { if (e.data && e.data.cw === "anim-mode") anim(); });
   window.cwTheme = (t) => { try { localStorage.setItem("cw-theme", t); } catch (e) {} apply(); }; })();
 </script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #fff; --line: #000; --soft: #d9d9d9; --ink: #000; --text: #222; --dim: #666;
@@ -195,6 +196,24 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   .stats { grid-template-columns: 1fr; }
   figure .frame { padding: 10px; }
 }
+
+/* ===== restyle (after the SurfLo page): no frames but around the two 3D viewers, a centred column, numbered thin headings.
+   Rollback: git checkout pre-restyle -- cloudweaver/index.html ===== */
+:root { --w: 1140px; }
+.wide { max-width: 1140px; margin: 0 auto; }                                   /* figures in the same centred column as the text */
+.anim, .sframe { border: 0 !important; background: transparent !important; }   /* no frame: only the 3D viewers keep one */
+.sframe { padding: 6px 0 12px !important; }
+.sh { display: flex; align-items: baseline; gap: 14px; margin: 0 0 18px; }
+.sh .index { font: 300 14px/1 "Roboto", var(--font); letter-spacing: 0.12em; color: var(--dim); }
+.sh h2, .sh h2 + * { margin: 0; }
+.sh h2 { font: 100 clamp(32px, 4.2vw, 46px)/1.05 "Roboto", var(--font); letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.sh .rule { flex: 1; height: 1px; background: var(--line); opacity: 0.25; transform: translateY(-0.35em); }
+.ahead .sh { margin-bottom: 8px; }
+.kick, .lead { font-weight: 300; }
+.stat { border: 0 !important; background: transparent !important; padding: 4px 0 !important; }   /* the stat tiles unframed too */
+.stat .k { font-weight: 300; letter-spacing: 0.12em; }
+pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; background: transparent !important; padding-left: 18px !important; }
+#copy { border-color: var(--soft) !important; background: transparent !important; }
 </style>
 </head>
 <body>
@@ -745,6 +764,16 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       tip.hidden = false; const px = X / W * r.width;
       tip.style.left = `${px + (px > r.width / 2 ? -tip.offsetWidth - 10 : 10)}px`; tip.style.top = "26px"; });
     hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  } }
+</script>
+<script>
+// restyle: each section's title as an index, the title and a hairline rule (01 Data ———)
+{ let n = 0;
+  for (const h of document.querySelectorAll("main section h2")) {
+    if (h.closest("section").offsetParent === null) continue;
+    n++; const w = document.createElement("div"); w.className = "sh";
+    h.replaceWith(w); w.innerHTML = `<span class="index">${String(n).padStart(2, "0")}</span>`; w.appendChild(h);
+    const r = document.createElement("span"); r.className = "rule"; w.appendChild(r);
   } }
 </script>
 </body>
