@@ -211,7 +211,10 @@ footer .fbtn { display: inline-flex; align-items: center; gap: 8px; padding: 10p
 footer .fbtn:hover { text-decoration: none; background: var(--ink); color: var(--bg); }
 footer .fbtn.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 footer .fbtn svg { width: 17px; height: 17px; }
-footer .fcon a { color: var(--text); }
+footer .fcon { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 22px; }
+footer .fcon b { color: var(--ink); }
+footer .fcon a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+footer .fcon svg { width: 16px; height: 16px; }
 /* ---------- scroll-driven figures: a tall section, its figure sticky over one screen */
 section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: calc(50% - 50vw); }
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
@@ -500,7 +503,10 @@ pre.bib { border: 1px solid var(--line) !important; }
     <a class="fbtn" href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
     <a class="fbtn" href="#" onclick="scrollTo({ top: 0, behavior: 'smooth' }); return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
   </div>
-  <div class="fcon"><b>Contact</b> · Paul Borne-Pons, <a href="mailto:paul.borne-pons@enpc.fr">paul.borne-pons@enpc.fr</a> · questions about the code: <a href="https://github.com/PaulBorneP/CloudWeaver/issues">GitHub issues</a></div>
+  <div class="fcon"><b>Contact</b>
+    <a href="mailto:paul.borne-pons@enpc.fr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</a>
+    <a href="https://www.linkedin.com/in/paul-bp-cs/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/></svg>LinkedIn</a>
+    <a href="https://paulbornep.github.io/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Website</a></div>
 </div></footer>
 
 <script>
