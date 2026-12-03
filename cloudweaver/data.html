@@ -83,10 +83,10 @@ addEventListener("DOMContentLoaded", () => {
   <div class="head" id="h0">input</div>
   <div class="head" id="h1">supervision</div>
   <div class="head" id="h2">output</div>
-  <div class="lbl" id="lTop">top view <span class="m" data-k="I">ℐ</span><span class="d">MSG / SEVIRI · every 15 min, everywhere</span></div>
-  <div class="lbl" id="lCurt">curtain <span class="m" data-k="C">𝒞</span><span class="d">radar + lidar · only along the track</span></div>
-  <div class="lbl sat" id="lH" style="text-align:left">troposphere<span class="d">≈ 20 km</span></div>
-  <div class="lbl" id="lVol">3D cloud<span class="d">everywhere, at every height</span></div>
+  <div class="lbl" id="lTop">top view <span class="m" data-k="I">ℐ</span><span class="d">MSG / SEVIRI · every 15 min</span></div>
+  <div class="lbl" id="lCurt">curtain <span class="m" data-k="C">𝒞</span><span class="d">radar + lidar · along the track</span></div>
+  <div class="lbl sat" id="lH">troposphere <span class="d">≈ 20 km</span></div>
+  <div class="lbl" id="lVol">3D cloud</div>
   <div class="lbl sat" id="lMsg">Meteosat · 36 000 km</div>
   <div class="lbl sat" id="lCs">CloudSat · 705 km</div>
   <div id="cap"></div>
@@ -237,8 +237,8 @@ function frame(t) {
   renderer.render(scene, camera);
   // labels under each group, the satellites' names beside them, + and → between
   const under = (g) => { const P = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => proj(g, x, 0, z)); return [P.reduce((a, p) => a + p[0], 0) / 4, Math.max(...P.map((p) => p[1]))]; };
-  { const E = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => [proj(G[2], x, BOX_H, z), proj(G[2], x, 0, z)]).sort((a, b) => b[0][0] - a[0][0])[0];   // the box's rightmost vertical edge
-    const w = $("lH").offsetWidth; label("lH", [Math.min(E[0][0] + 52 + w / 2, 1600 - 10 - w / 2), (E[0][1] + E[1][1]) / 2]); }   // kept inside the picture   // the troposphere's height, to its right
+  { const T = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => proj(G[2], x, BOX_H, z)).sort((a, b) => a[1] - b[1])[0];   // the box's top corner
+    label("lH", [T[0], T[1] - 26]); }   // the troposphere's height, over the box
   label("lTop", under(G[0]), 40); label("lCurt", under(G[1]), 40); label("lVol", under(G[2]), 40);
   label("lMsg", proj(G[0], 0.5, SAT_MSG, 0.5), -100); label("lCs", proj(G[1], px, SAT_CS, pz), -62); /* above each satellite, CloudSat's following it */
   const hx = (g) => proj(g, 0.5, 0, 0.5)[0];
