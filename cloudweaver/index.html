@@ -251,8 +251,8 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 
 /* ===== restyle: no frames but around the two 3D viewers, a centred column (the headings as before).
    Rollback: git checkout pre-restyle -- cloudweaver/index.html ===== */
-:root { --w: 1140px; }
-.wide { max-width: 1140px; margin: 0 auto; }                                   /* figures in the same centred column as the text */
+:root { --w: max(960px, 80vw); }   /* the column: a share of the window, so it grows on large screens */
+.wide { max-width: var(--w); margin: 0 auto; }                                   /* figures in the same centred column as the text */
 .anim, .sframe { border: 0 !important; background: transparent !important; }   /* no frame: only the 3D viewers keep one */
 .sframe { padding: 6px 0 12px !important; }
 .kick, .lead { font-weight: 300; }
@@ -734,8 +734,10 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   addEventListener("keydown", (e) => {
     if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.altKey || e.ctrlKey || e.metaKey) return;
     if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-    const secs = [...document.querySelectorAll("section.anim-sec, section.vid-sec, section.pin")].filter((s) => s.offsetParent !== null), y = scrollY + 4;
-    const tops = secs.map((s) => s.getBoundingClientRect().top + scrollY);
+    const secs = [...document.querySelectorAll("main > section")].filter((s) => s.offsetParent !== null && s.querySelector("h2") && s.id !== "ack"), y = scrollY + 4;
+    // land with the section's title right under the page bar
+    const bh = document.getElementById("bar").offsetHeight || 92;
+    const tops = secs.map((s) => { const h = s.querySelector("h2"), st = getComputedStyle(s).paddingTop; return s.getBoundingClientRect().top + scrollY + (h ? parseFloat(st) : 0) - bh - 14; });
     const k = e.key === "ArrowRight" ? tops.findIndex((t) => t > y) : tops.map((t, j) => [t, j]).filter(([t]) => t < y - 8).map(([, j]) => j).pop();
     if (k === undefined || k < 0) return;
     e.preventDefault(); scrollTo({ top: tops[k], behavior: "smooth" });
