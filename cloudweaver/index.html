@@ -401,7 +401,8 @@ pre.bib { border: 1px solid var(--line) !important; }
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
 <section id="train" class="scrolly anim-sec" style="height: 1150vh">
   <div class="sticky"><div class="wide">
-    <div class="ahead"><h2>Training</h2></div>
+    <div class="ahead"><h2>Training</h2>
+    <p class="kick">While the desired output is a dense 3D volume, training data provide only sparse vertical curtains acquired by active sensors along satellite tracks. We therefore learn to <b>generate vertical curtains</b> along arbitrary lines of the top-view image: a conditional flow-matching model, supervised by observed radar and LiDAR curtains.</p></div>
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
@@ -420,7 +421,8 @@ pre.bib { border: 1px solid var(--line) !important; }
 <!-- inference animation (inference.html): curtain after curtain in the 3D box, then 200, the nearest-neighbour fill, the cloud -->
 <section id="infer" class="scrolly anim-sec" style="height: 840vh">
   <div class="sticky"><div class="wide">
-    <div class="ahead"><h2>Inference</h2></div>
+    <div class="ahead"><h2>Inference</h2>
+    <p class="kick">We extend this generator to 3D by <b>sequentially sampling intersecting curtains</b>: each new curtain is conditioned on previously generated values, so that it agrees exactly with them at their intersections. The remaining gaps are filled by nearest-neighbor interpolation.</p></div>
     <div class="anim"><iframe id="infFrame" src="inference.html?embed=scroll" title="CloudWeaver's inference, animated as you scroll"></iframe></div>
     <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
   </div></div>
