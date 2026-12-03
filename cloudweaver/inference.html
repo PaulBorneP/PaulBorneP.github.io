@@ -414,7 +414,7 @@ function frame(t) {
     const u = ease(ramp(ts, 0.35, 0.8)), gl0 = parseFloat(glc.style.left) || 620;
     if (u > 0 && u < 1) for (const { s: sa, x, z } of CROSS[k]) {
       const v = new THREE.Vector3(x, BOX_H / 2, z).project(camera), sx = gl0 + (v.x + 1) / 2 * VW, sy = 40 + (1 - v.y) / 2 * VH;
-      const tx = NP.x - NP.w / 2 + sa * NP.w, ty = NP.y, cx = lerp(sx, tx, u), cy = lerp(sy, ty, u), hh = lerp(70, NP.h, u), i = Math.round(sa * (NS - 1));
+      const tx = NP.x - NP.w / 2 + sa * NP.w, ty = NP.y, cx = lerp(sx, tx, u), cy = lerp(sy, ty, u), hh = NP.h, i = Math.round(sa * (NS - 1));
       for (let lv = 0; lv < L; lv++) { const r = CURT[k][lv * NS + i] * 3; fx.fillStyle = `rgb(${LUT[r]},${LUT[r + 1]},${LUT[r + 2]})`; fx.fillRect(cx - 2.5, cy - hh / 2 + lv / L * hh, 5, hh / L + 0.5); }
       fx.strokeStyle = COL.acc; fx.lineWidth = 1.5; fx.strokeRect(cx - 3, cy - hh / 2, 6, hh);
     }
