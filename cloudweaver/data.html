@@ -215,8 +215,9 @@ function frame(t) {
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
   if (msg) msg.children[0].rotation.x = t * 0.8;                 // spin-stabilised, as MSG is: about the drum's axis
   // CloudSat flies along the track, again and again; its beam reads the curtain under it
-  const u = (t * 0.12) % 1.2 - 0.1, uu = clamp(u), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
-  if (cs) { cs.position.set(px, SAT_CS, pz); cs.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]); }
+  // CloudSat flies along the track and back, again and again (a ping-pong over the track, a little past each end)
+  const ph = (t * 0.12) % 2, back = ph > 1, u = -0.1 + 1.2 * (back ? 2 - ph : ph), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
+  if (cs) { cs.position.set(px, SAT_CS, pz); cs.rotation.y = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]) + (back ? Math.PI : 0); }   // facing the way it flies
   const on = u >= 0 && u <= 1;
   beam.visible = cone.visible = on;
   if (on) { beam.geometry.attributes.position.setXYZ(0, px, SAT_CS - 0.04, pz); beam.geometry.attributes.position.setXYZ(1, px, 0.002, pz); beam.geometry.attributes.position.needsUpdate = true;

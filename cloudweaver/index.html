@@ -124,6 +124,8 @@ h3.sub { margin: 34px 0 8px; font-size: 20px; color: var(--ink); }
 .viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .ahead { width: 100%; margin: 0 auto; }   /* a figure's name, above its frame and as wide */
 .ahead.full { width: 100%; }
+section.pin { padding-bottom: 120vh; }   /* a stop: the content stays pinned while this extra length scrolls by */
+section.pin > .pinw { position: sticky; top: 16px; }
 section.figsec { width: 100vw; margin-left: calc(50% - 50vw); }   /* as wide as the scroll figures, so all frames line up */
 .ahead h2 { margin: 0 0 6px; }
 .ahead .kick { margin: 0 0 12px; }
@@ -144,7 +146,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .scrub { display: block; width: 100%; margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
-/* video mode: the same tall sections as scroll mode (as much scrolling to the next one), the time on a clock */
+:root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: 320vh !important; }   /* video mode: a stop of a little over two screens per animation */
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
@@ -240,8 +242,8 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 </section>
 
 <!-- the data (data.html): what is observed, a top view and a curtain, and what is wanted, the 3D cloud -->
-<section id="data" class="figsec">
-  <div class="wide" style="display: block">
+<section id="data" class="figsec pin">
+  <div class="wide pinw" style="display: block">
     <div class="ahead"><h2>Data</h2>
     <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce what neither gives: the <b>full 3D cloud</b>.</p></div>
     <div class="anim"><iframe id="dataFrame" src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
@@ -289,7 +291,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   </div></div>
 </section>
 
-<section id="results">
+<section id="results" class="pin"><div class="pinw">
   <h2>Results</h2>
   <p>Against deterministic baselines, CloudWeaver keeps the same pointwise accuracy while its clouds are far more realistic.</p>
   <div class="stats">
@@ -302,14 +304,18 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
   <details class="radar-table"><summary>Show the numbers</summary>
     <div class="tablewrap"><table id="radarTable"></table></div>
   </details>
-  <h3 class="sub">Physical realism</h3>
+</div></section>
+
+<section id="phys-sec" class="pin"><div class="pinw">
+  <h2>Physical realism</h2>
   <p>Are the generated clouds physically plausible? Statistics of the clouds read along the radar–lidar tracks of the ICN test set, against the observed ones (the thick line).</p>
   <div class="phys-legend" aria-hidden="true"><span class="lg obs"><i></i>Observed</span><span class="lg fdl"><i></i>FDL</span><span class="lg icn"><i></i>ICN</span><span class="lg ccic"><i></i>CCIC</span><span class="lg cw"><i></i>CloudWeaver</span></div>
   <div class="phys" id="phys"></div>
   <p class="note">From the paper's Figure 7: distributions of cloud lengths and thicknesses, cloud area against perimeter, IWC at cloud borders, relative variability of IWC across horizontal scales, and cloud overlap between levels against their separation (α = 1: fully overlapping, 0: independent). Hover a panel for its values.</p>
-</section>
+</div></section>
 
-<!-- the paper's Figure 6 on a globe (globe.html): cloud thickness over Meteosat's full disk, IceCloudNet and CloudWeaver -->
+<!-- the planetary-scale globe (globe.html), shelved for now:
+( the paper's Figure 6 on a globe (globe.html): cloud thickness over Meteosat's full disk, IceCloudNet and CloudWeaver )
 <section id="disk" class="figsec">
   <div class="wide" style="display: block">
     <div class="ahead"><h2>At planetary scale</h2>
@@ -317,6 +323,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
     <div class="anim"><iframe id="diskFrame" src="globe.html" title="CloudWeaver's ice clouds over Meteosat's full disk, rendered in 3D on a globe" loading="lazy"></iframe></div>
   </div>
 </section>
+-->
 
 <section id="seeds" class="scrolly vid-sec" style="height: 420vh">
   <div class="sticky"><div class="wide">
