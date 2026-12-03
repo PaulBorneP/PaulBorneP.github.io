@@ -791,9 +791,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.altKey || e.ctrlKey || e.metaKey) return;
     if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     const secs = [...document.querySelectorAll("main > section")].filter((s) => s.offsetParent !== null && s.querySelector("h2") && s.id !== "ack"), y = scrollY + 4;
-    // land with the section's title right under the page bar
-    const bh = document.getElementById("bar").offsetHeight || 92;
-    const tops = secs.map((s) => { const h = s.querySelector("h2"), st = getComputedStyle(s).paddingTop; return s.getBoundingClientRect().top + scrollY + (h ? parseFloat(st) : 0) - bh - 14; });
+    const tops = secs.map((s) => window.cwLand(s));                  // as the bar's links: the separator right under the bar
     const k = e.key === "ArrowRight" ? tops.findIndex((t) => t > y) : tops.map((t, j) => [t, j]).filter(([t]) => t < y - 8).map(([, j]) => j).pop();
     if (k === undefined || k < 0) return;
     e.preventDefault(); scrollTo({ top: tops[k], behavior: "smooth" });
@@ -893,6 +891,16 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const secs = [...document.querySelectorAll("main > section")].filter((s) => s.id && s.querySelector("h2") && !["bibtex", "ack"].includes(s.id) && getComputedStyle(s).display !== "none");
   const cells = secs.map((s) => { const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = SHORT[s.id] || s.querySelector("h2").textContent.trim(); nav.appendChild(a); return a; });
   const pairs = [[document.querySelector("header.hero .sub"), bar.querySelector(".bt")], [document.querySelector("header.hero .links"), bar.querySelector(".bl")]];
+  // where to land for a section, the same for the arrow keys and the bar's links: its separator right under the docked bar,
+  // and never before the bar is complete (the first section)
+  window.cwLand = (s) => {
+    const was = bar.classList.contains("on"); bar.classList.add("on"); const bh = bar.offsetHeight; if (!was) bar.classList.remove("on");
+    const L = pairs[1][0].getBoundingClientRect(), D = pairs[1][1].getBoundingClientRect();
+    const dockY = L.top + scrollY + L.height / 2 - (D.top + D.height / 2) + 2;      // the links docked: the bar complete
+    return Math.max(Math.round(s.getBoundingClientRect().top + scrollY - bh), Math.ceil(dockY));
+  };
+  nav.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; const s = document.getElementById(a.getAttribute("href").slice(1)); if (!s) return;
+    e.preventDefault(); scrollTo({ top: cwLand(s), behavior: "smooth" }); history.replaceState(null, "", "#" + s.id); });
   const upd = () => { let any = false;
     for (const [src, dst] of pairs) { const r = src.getBoundingClientRect(), d = dst.getBoundingClientRect();
       const on = r.top + r.height / 2 <= d.top + d.height / 2;            // its middle has reached the bar's
