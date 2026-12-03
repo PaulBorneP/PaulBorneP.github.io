@@ -89,8 +89,9 @@ main > section:first-child { border-top: 0; }
 #bar .bt:hover { text-decoration: none; }
 #bar .bs { padding: 3px 10px; background: var(--panel); border: 1px solid var(--line); font-size: clamp(15px, 1.7vw, 20px); color: var(--text); overflow: hidden; text-overflow: ellipsis; }   /* as the header's subtitle */
 /* the name fills in from the left once the header's big title has left the screen */
-#bar .bn { display: inline-block; overflow: hidden; max-width: 0; font-weight: 700; font-size: 18px; transition: max-width 0.45s ease, margin 0.45s ease; }
-#bar.named .bn { max-width: 190px; margin-right: 14px; }
+#bar .bn { display: inline-block; overflow: hidden; max-width: 0; font-weight: 700; color: var(--ink); transition: max-width 0.45s ease, margin 0.45s ease; }
+#bar.named .bn { max-width: 190px; margin-right: 12px; }
+#bar .bs { display: inline-flex; align-items: center; }
 #bar .bl { flex-shrink: 0; }
 #bar .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
 @media (max-width: 900px) { #bar .bs { font-size: 13px; max-width: 46vw; } }
@@ -285,7 +286,7 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
     </nav>
   </div>
 </header>
-<div id="bar" aria-hidden="true"><a class="bt" href="#"><span class="bn"><span class="emo">🧵</span> CloudWeaver</span><span class="bs">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><nav class="bl links">
+<div id="bar" aria-hidden="true"><a class="bt" href="#"><span class="bs"><span class="bn"><span class="emo">🧵</span> CloudWeaver</span>Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><nav class="bl links">
       <a class="paper" href="#" aria-disabled="true" title="The paper is coming soon" onclick="return false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper</a>
       <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
@@ -301,11 +302,13 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
 </section>
 -->
 
+<!-- hidden for now
 <section id="idea">
   <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
   <!-- method animation (method.html): image -> FDL (deterministic) -> blurry 3D, read along the CloudSat track;
        then CloudWeaver (image + noise) -> sharp 3D, resampled. Real outputs of both models on one test scene. -->
 </section>
+-->
 
 <!-- the data (data.html): what is observed, a top view and a curtain, and what is wanted, the 3D cloud -->
 <section id="data" class="figsec pin">
@@ -823,7 +826,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     for (const [src, dst] of pairs) { const r = src.getBoundingClientRect(), d = dst.getBoundingClientRect();
       const on = r.top + r.height / 2 <= d.top + d.height / 2;            // its middle has reached the bar's
       dst.classList.toggle("on", on); src.style.visibility = on ? "hidden" : ""; any ||= on; }
-    bar.classList.toggle("on", any);
+    bar.classList.toggle("on", pairs.every(([, d]) => d.classList.contains("on")));
     bar.classList.toggle("named", document.querySelector(".title h1").getBoundingClientRect().bottom < 0);
     bar.style.paddingLeft = (pairs[0][0].getBoundingClientRect().left) + "px";   // the subtitle docks right above where it was
     const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${any && m > 0 ? scrollY / m : 0})`; };
