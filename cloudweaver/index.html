@@ -142,6 +142,10 @@ section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
 @media (prefers-reduced-motion: reduce) { .navhint svg { animation: none; } }
 @media (pointer: coarse) { .navhint .kb { display: none; } }
 .navhint.gone { opacity: 0; }
+/* the diversity figure: its message under it, as the animations' captions; the top views outlined */
+.scap { margin-top: 14px; text-align: center; font-size: clamp(16px, 1.35vw, 21px); font-weight: 700; color: var(--ink); }
+.scap b { color: #338ced; }
+#seeds .sq { border-width: 2px; }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -279,7 +283,7 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .legend .lbar { height: 8px; border: 1px solid var(--line); margin: 2px 0; }
 .legend .ends { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; }
 .sgrid { min-height: 0; display: grid; grid-template-columns: var(--sq) minmax(0, 1fr); gap: 0 28px; align-items: stretch;
-  --sq: clamp(120px, calc((100svh - 400px) / 2), 320px); margin: auto 0; }
+  --sq: clamp(110px, calc((100svh - var(--barh, 92px) - 430px) / 2), 320px); margin: 0; }   /* room for the slider and the caption under it */
 .tops { display: flex; flex-direction: column; gap: 8px; }
 .cap { font-size: 13px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap b { color: var(--ink); font-weight: 600; }
@@ -483,7 +487,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 <section id="seeds" class="scrolly vid-sec" style="height: 420vh">
   <div class="sticky"><div class="wide">
     <div class="ahead full"><h2>Same top view, different 3D clouds</h2>
-    <p class="kick"><span class="m-scroll">Scroll to change</span><span class="m-video">Changing</span> the generation noise, seed after seed: the <b>vertical structure changes</b>, the <b>rendered top view barely does</b>.</p></div>
+    <p class="kick">CloudWeaver is <b>generative</b>: one top view has many plausible 3D clouds, and we can move smoothly between these samples.<span class="m-scroll"> Scroll to move between them.</span></p></div>
     <div class="sframe">
     <div class="shead">
       <div class="picker" id="seedPick" role="radiogroup" aria-label="Scene"></div>
@@ -501,6 +505,7 @@ pre.bib { border: 1px solid var(--line) !important; }
       </div>
     </div>
     <div class="sfoot"><div class="bar" id="seedBar"><i></i></div><div class="readout" id="seedRead"></div></div>
+    <div class="scap">The rendered top views barely change, while the <b>vertical curtains</b> do: many 3D clouds explain the same image</div>
   </div></div></div>
 </section>
 
