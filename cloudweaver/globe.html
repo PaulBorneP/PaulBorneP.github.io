@@ -55,8 +55,14 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 camera.position.set(0, 0, 4.4);
 const load = (u) => new Promise((ok, no) => new THREE.TextureLoader().load(u, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
-const [tIn, tVol] = await Promise.all([load("data/disk/input.webp"), load("data/disk/cw_volume.png")]);
-tVol.colorSpace = THREE.NoColorSpace; tVol.minFilter = tVol.magFilter = THREE.LinearFilter; tVol.generateMipmaps = false;
+const V = meta.volume3d;                                         // CloudWeaver's 3D volume over the disk window (the viewers' atlas)
+const atlasImg = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "data/disk/" + V.file; });
+const tIn = await load("data/disk/input.webp");
+const tVol = (() => { const c = document.createElement("canvas"); c.width = atlasImg.width; c.height = atlasImg.height; const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(atlasImg, 0, 0); const px = x.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(V.W * V.H * V.L);
+  for (let lv = 0; lv < V.L; lv++) { const r0 = Math.floor(lv / V.cols) * V.H, c0 = (lv % V.cols) * V.W;
+    for (let y = 0; y < V.H; y++) for (let xx = 0; xx < V.W; xx++) out[(lv * V.H + y) * V.W + xx] = px[4 * ((r0 + y) * c.width + c0 + xx)]; }
+  const t = new THREE.Data3DTexture(out, V.W, V.H, V.L); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; })();
 const GEOS = `
   // a direction on the globe (lon 0 on +z, east towards +x) -> its pixel in the 3 km SEVIRI full disk (north up), or off the disk
   vec3 geos(vec3 n) {
@@ -82,22 +88,21 @@ const globe = new THREE.Group(); scene.add(globe);
 globe.add(new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), ground));
 // the clouds: a raymarch through a shell 0-18 km above the ground (heights x EXAG), as the 3D viewers render a volume:
 // opacity from the log10 IWC ramp, white lit by one sun with a few shadow steps, bluish grey in shadow
-const EXAG = 30, RE = 6371, HMAX = 18, SH = HMAX * EXAG / RE;
+const EXAG = 30, RE = 6371, HMAX = V.L * V.level_km, SH = HMAX * EXAG / RE;
 const camLocal = new THREE.Vector3(), sunLocal = new THREE.Vector3();
 const vol = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide,
-  uniforms: { uV: { value: tVol }, uCam: { value: camLocal }, uSun: { value: sunLocal }, uSH: { value: SH } },
+  uniforms: { uV: { value: tVol }, uCam: { value: camLocal }, uSun: { value: sunLocal }, uSH: { value: SH }, uWin: { value: new THREE.Vector4(...V.window) } },
   vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D uV; uniform vec3 uCam, uSun; uniform float uSH; varying vec3 vP; ${GEOS}
+  fragmentShader: `precision highp sampler3D; uniform sampler3D uV; uniform vec3 uCam, uSun; uniform float uSH; uniform vec4 uWin; varying vec3 vP; ${GEOS}
     // density at p: inside [base, top] of the pixel under it, the IWC ramp
     float dens(vec3 p) {
       float r = length(p), h = (r - 1.0) / uSH * ${HMAX.toFixed(1)};
       if (h < 0.0 || h > ${HMAX.toFixed(1)}) return 0.0;
       vec3 g = geos(p / r); if (g.z < 0.5) return 0.0;
-      vec3 v = texture2D(uV, g.xy).rgb * 255.0;
-      if (v.g < 0.5) return 0.0;
-      float base = v.r / 255.0 * ${HMAX.toFixed(1)}, top = v.g / 255.0 * ${HMAX.toFixed(1)};
-      if (h < base || h > top + 0.24) return 0.0;
-      return clamp((v.b - 1.0) / 254.0, 0.0, 1.0);
+      // the disk pixel -> the volume's window (rows uWin.xy, columns uWin.zw of the 3712 px disk); level 0 = the top
+      vec2 px = g.xy * 3712.0, q = vec2((px.x - uWin.z) / (uWin.w - uWin.z), (px.y - uWin.x) / (uWin.y - uWin.x));
+      if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 0.0;
+      return texture(uV, vec3(q, 1.0 - h / ${HMAX.toFixed(2)})).r;
     }
     vec2 sph(vec3 ro, vec3 rd, float R) { float b = dot(ro, rd), c = dot(ro, ro) - R * R, d = b * b - c; if (d < 0.0) return vec2(1e9, -1e9); d = sqrt(d); return vec2(-b - d, -b + d); }
     void main(){
