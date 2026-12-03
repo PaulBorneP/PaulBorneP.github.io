@@ -61,6 +61,7 @@ body.portrait #cap { position: fixed; left: 12px; right: 12px; top: auto; bottom
 body.portrait .lbl, body.portrait .tag { font-size: 26px; }
 body.portrait .lbl.p { font-size: 30px; }
 .m .katex { font-size: 1.1em; }
+.lbl .cb { width: 13px; height: 13px; vertical-align: -2px; margin: 0 2px; }
 </style>
 <script>
 // Shift + wheel zooms the picture about the pointer (the plain wheel scrolls the page); drag pans it when zoomed;
@@ -106,9 +107,9 @@ addEventListener("DOMContentLoaded", () => {
   <div class="lbl p" id="lStep"></div>
   <div class="lbl p" id="lN">× <span class="m" data-k="N">N</span></div>
   <div class="lbl" id="lLat">denoiser features <span class="d">· height × along-track</span></div>
-  <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ pixel along track</div>
+  <div class="lbl" id="lRope2">+ <svg class="cb" viewBox="0 0 15 15" aria-hidden="true"><path d="M0 4h11v11H0z" fill="#8a63d2"/><path d="M0 4l4-4h11l-4 4z" fill="#8a63d2"/><path d="M0 4l4-4h11l-4 4z" fill="#fff" opacity=".45"/><path d="M11 4l4-4v11l-4 4z" fill="#8a63d2"/><path d="M11 4l4-4v11l-4 4z" fill="#000" opacity=".3"/></svg> position along track</div>
   <div class="lbl" id="lX">cross-attention <span class="d">· all tokens → each block</span></div>
-  <div class="lbl" id="lVpe"><span class="sw" style="background:#3f9e55"></span>+ pixel height</div>
+  <div class="lbl" id="lVpe">+ <svg class="cb" viewBox="0 0 15 15" aria-hidden="true"><path d="M0 4h11v11H0z" fill="#3f9e55"/><path d="M0 4l4-4h11l-4 4z" fill="#3f9e55"/><path d="M0 4l4-4h11l-4 4z" fill="#fff" opacity=".45"/><path d="M11 4l4-4v11l-4 4z" fill="#3f9e55"/><path d="M11 4l4-4v11l-4 4z" fill="#000" opacity=".3"/></svg> vertical position</div>
   <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
