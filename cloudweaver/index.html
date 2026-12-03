@@ -80,7 +80,7 @@ main > section { min-height: 100svh; box-sizing: border-box; position: relative;
 main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(40%, 420px); transform: translateX(-50%); height: 2px; background: var(--ink); opacity: 0.45; }
 /* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
    it is drawn left to right with the reading progress */
-#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 22px; padding: 10px 24px; height: 58px; box-sizing: border-box; pointer-events: none; }
+#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 22px; padding: 10px 24px 0; min-height: 58px; box-sizing: border-box; pointer-events: none; }
 #bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.2s; }
 #bar.on::before { opacity: 1; }
 #bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--ink); opacity: 0; transition: opacity 0.2s; }
@@ -93,14 +93,22 @@ main > section + section::before { content: ""; position: absolute; top: 0; left
 /* the name fills in from the left once the header's big title has left the screen */
 #bar .bn { display: inline-block; overflow: hidden; max-width: 0; font-weight: 700; color: var(--ink); transition: max-width 0.45s ease, margin 0.45s ease; }
 #bar.named .bn { max-width: 210px; margin-right: 12px; padding-right: 12px; border-right: 1px solid var(--soft); }
-#bar .prog { z-index: 1; }
+#bar .prog { z-index: 1; transition: transform 0.35s ease; }
+/* the sections, one per cell across the bar, once it has docked; the line under them fills section by section */
+#bar .bsec { flex-basis: 100%; display: none; margin: 8px -24px 0; }
+#bar.on .bsec { display: flex; pointer-events: auto; }
+#bar .bsec a { flex: 1; text-align: center; padding: 6px 4px 7px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bar .bsec a:hover { color: var(--ink); text-decoration: none; }
+#bar .bsec a.done { color: var(--text); }
+#bar .bsec a.cur { color: var(--ink); font-weight: 600; }
+@media (max-width: 700px) { #bar.on .bsec { display: none; } }
 #bar .bs { display: inline-flex; align-items: center; }
 #bar .bl { flex-shrink: 0; }
 #bar .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #257de0; transform-origin: 0 50%; transform: scaleX(0); }
 @media (max-width: 900px) { #bar .bs { font-size: 13px; max-width: 46vw; } }
 @media (max-width: 600px) { #bar .bl a:not(.paper) { display: none; } }
-main > section { scroll-margin-top: 58px; }
-section.pin > .pinw { top: 70px !important; }
+main > section { scroll-margin-top: 92px; }
+section.pin > .pinw { top: 100px !important; }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -295,7 +303,7 @@ pre.bib { border: 1px solid var(--line) !important; }
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
       <a href="viewer.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D viewer</a>
     </nav>
-<i class="prog"></i></div>
+<nav class="bsec" aria-label="Sections"></nav><i class="prog"></i></div>
 
 <main class="wrap">
 <!-- hidden for now
@@ -824,6 +832,9 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 <script>
 // the header's subtitle and links are caught by the bar when they reach it: the original hides, the bar's copy shows in its place
 { const bar = document.getElementById("bar"), prog = bar.querySelector(".prog");
+  const SHORT = { "phys-sec": "Realism", seeds: "Diversity", time: "Through time" }, nav = bar.querySelector(".bsec");
+  const secs = [...document.querySelectorAll("main > section")].filter((s) => s.id && s.querySelector("h2") && !["bibtex", "ack"].includes(s.id) && getComputedStyle(s).display !== "none");
+  const cells = secs.map((s) => { const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = SHORT[s.id] || s.querySelector("h2").textContent.trim(); nav.appendChild(a); return a; });
   const pairs = [[document.querySelector("header.hero .sub"), bar.querySelector(".bt")], [document.querySelector("header.hero .links"), bar.querySelector(".bl")]];
   const upd = () => { let any = false;
     for (const [src, dst] of pairs) { const r = src.getBoundingClientRect(), d = dst.getBoundingClientRect();
@@ -832,7 +843,10 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     bar.classList.toggle("on", pairs.every(([, d]) => d.classList.contains("on")));
     bar.classList.toggle("named", document.querySelector(".title h1").getBoundingClientRect().bottom < 0);
     bar.style.paddingLeft = (pairs[0][0].getBoundingClientRect().left) + "px";   // the subtitle docks right above where it was
-    const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${any && m > 0 ? scrollY / m : 0})`; };
+    // the line: up to the end of the current section's cell
+    let k = -1; secs.forEach((s, j) => { if (s.getBoundingClientRect().top < innerHeight * 0.45) k = j; });
+    cells.forEach((c, j) => { c.classList.toggle("cur", j === k); c.classList.toggle("done", j < k); });
+    prog.style.transform = `scaleX(${bar.classList.contains("on") && k >= 0 ? (k + 1) / cells.length : 0})`; };
   addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd(); }
 </script>
 </body>
