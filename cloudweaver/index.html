@@ -90,7 +90,8 @@ main section h2 { font-size: clamp(28px, 2.6vw, 40px); font-weight: 800; letter-
 .anim { width: min(100%, calc((100svh - 260px) * 16 / 9)) !important; }
 #ack::before { display: none; }
 #ack, #bibtex { min-height: 0 !important; }
-main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: 100%; transform: translateX(-50%); height: 1px; background: var(--ink); opacity: 0.35; }
+main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(100%, calc(var(--w) - 48px));   /* the text column's width, also over the full-bleed figures */
+  transform: translateX(-50%); height: 1px; background: var(--ink); opacity: 0.35; }
 /* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
    it is drawn left to right with the reading progress */
 #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 22px; padding: 10px 24px 0; min-height: 58px; box-sizing: border-box; pointer-events: none; }
