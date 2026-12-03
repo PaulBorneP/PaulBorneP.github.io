@@ -85,6 +85,7 @@ addEventListener("DOMContentLoaded", () => {
   <div class="head" id="h2">output</div>
   <div class="lbl" id="lTop">top view <span class="m" data-k="I">ℐ</span><span class="d">MSG / SEVIRI · every 15 min, everywhere</span></div>
   <div class="lbl" id="lCurt">curtain <span class="m" data-k="C">𝒞</span><span class="d">radar + lidar · only along the track</span></div>
+  <div class="lbl sat" id="lH">≈ 20 km</div>
   <div class="lbl" id="lVol">3D cloud<span class="d">everywhere, at every height</span></div>
   <div class="lbl sat" id="lMsg">Meteosat · 36 000 km</div>
   <div class="lbl sat" id="lCs">CloudSat · 705 km</div>
@@ -189,7 +190,7 @@ const volBox = new THREE.Mesh(boxGeo, volMat); volBox.renderOrder = 2; G[2].add(
 
 // ---------------------------------------------------------------- the satellites
 const SAT_MSG = 1.05, SAT_CS = 0.72;
-let msg = null, cs = null;
+let msg = null, cs = null, csHead = Math.atan2(-1, 0), lastF = 0, dtF = 0;
 const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xf0453a }));
 G[1].add(beam);
 const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.03, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
@@ -210,6 +211,7 @@ function label(id, [x, y], dy = 0) { const e = $(id); e.style.transform = `trans
 
 // ---------------------------------------------------------------- one frame
 function frame(t) {
+  dtF = Math.min(0.1, Math.max(0, t - lastF)); lastF = t;
   const az = Math.PI / 2, el = Math.atan(Math.SQRT1_2), r = 8, tg = new THREE.Vector3(0, 0.45, 0);   // a fixed isometric view (35.3 degrees above), orthographic
   camera.position.set(tg.x + r * Math.cos(el) * Math.cos(az), tg.y + r * Math.sin(el), tg.z + r * Math.cos(el) * Math.sin(az)); camera.lookAt(tg);
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
@@ -217,7 +219,10 @@ function frame(t) {
   // CloudSat flies along the track, again and again; its beam reads the curtain under it
   // CloudSat flies along the track and back, again and again (a ping-pong over the track, a little past each end)
   const ph = (t * 0.12) % 2, back = ph > 1, u = -0.1 + 1.2 * (back ? 2 - ph : ph), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
-  if (cs) { cs.position.set(px, SAT_CS, pz); cs.rotation.y = Math.atan2(-(p1[1] - p0[1]), p1[0] - p0[0]) + (back ? Math.PI : 0); } /* x along the way it flies, wings across the track */
+  if (cs) { cs.position.set(px, SAT_CS, pz);                     // x along the way it flies, wings across the track
+    const want = Math.atan2(-(p1[1] - p0[1]), p1[0] - p0[0]) + (back ? Math.PI : 0);
+    let dh = ((want - csHead + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    csHead += dh * Math.min(1, dtF * 2.2); cs.rotation.y = csHead; }   // it turns round, visibly, at each end
   const on = u >= 0 && u <= 1;
   beam.visible = cone.visible = on;
   if (on) { beam.geometry.attributes.position.setXYZ(0, px, SAT_CS - 0.04, pz); beam.geometry.attributes.position.setXYZ(1, px, 0.002, pz); beam.geometry.attributes.position.needsUpdate = true;
@@ -227,8 +232,10 @@ function frame(t) {
   renderer.render(scene, camera);
   // labels under each group, the satellites' names beside them, + and → between
   const under = (g) => { const P = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => proj(g, x, 0, z)); return [P.reduce((a, p) => a + p[0], 0) / 4, Math.max(...P.map((p) => p[1]))]; };
+  { const E = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, z]) => [proj(G[2], x, BOX_H, z), proj(G[2], x, 0, z)]).sort((a, b) => a[0][0] - b[0][0])[0];   // the box's leftmost vertical edge
+    label("lH", [E[0][0] - 44, (E[0][1] + E[1][1]) / 2]); }   // its height, beside it
   label("lTop", under(G[0]), 40); label("lCurt", under(G[1]), 40); label("lVol", under(G[2]), 40);
-  label("lMsg", proj(G[0], 0.5, SAT_MSG, 0.5), -74); label("lCs", proj(G[1], px, SAT_CS, pz), -62); /* above each satellite, CloudSat's following it */
+  label("lMsg", proj(G[0], 0.5, SAT_MSG, 0.5), -100); label("lCs", proj(G[1], px, SAT_CS, pz), -62); /* above each satellite, CloudSat's following it */
   const hx = (g) => proj(g, 0.5, 0, 0.5)[0];
   G.forEach((g, k) => { const e = $("h" + k); e.style.left = `${hx(g) - e.offsetWidth / 2}px`; });   // input, supervision, output: one heading over each panel
 }

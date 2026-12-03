@@ -124,7 +124,7 @@ h3.sub { margin: 34px 0 8px; font-size: 20px; color: var(--ink); }
 .viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .ahead { width: 100%; margin: 0 auto; }   /* a figure's name, above its frame and as wide */
 .ahead.full { width: 100%; }
-section.pin { padding-bottom: 120vh; }   /* a stop: the content stays pinned while this extra length scrolls by */
+section.pin::after { content: ""; display: block; height: 110vh; }   /* a stop: the content stays pinned while this spacer scrolls by (padding would not count) */
 section.pin > .pinw { position: sticky; top: 16px; }
 section.figsec { width: 100vw; margin-left: calc(50% - 50vw); }   /* as wide as the scroll figures, so all frames line up */
 .ahead h2 { margin: 0 0 6px; }
@@ -652,7 +652,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   addEventListener("keydown", (e) => {
     if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.altKey || e.ctrlKey || e.metaKey) return;
     if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-    const secs = [...document.querySelectorAll("section.anim-sec, section.vid-sec")], y = scrollY + 4;
+    const secs = [...document.querySelectorAll("section.anim-sec, section.vid-sec, section.pin")].filter((s) => s.offsetParent !== null), y = scrollY + 4;
     const tops = secs.map((s) => s.getBoundingClientRect().top + scrollY);
     const k = e.key === "ArrowRight" ? tops.findIndex((t) => t > y) : tops.map((t, j) => [t, j]).filter(([t]) => t < y - 8).map(([, j]) => j).pop();
     if (k === undefined || k < 0) return;
