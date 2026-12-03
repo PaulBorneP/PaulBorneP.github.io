@@ -345,7 +345,7 @@ new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gs
     sat = new THREE.Group(); const m = g.scene;
     const bb = new THREE.Box3().setFromObject(m), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
     const k = 0.2 / Math.max(size.x, size.y, size.z);
-    m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k); m.rotation.y = Math.PI / 2;
+    m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k); /* y-up, wings along its z */
     sat.add(m); world.add(sat); sat.visible = false;
     m.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.renderOrder = 5; satMats.push(o.material); } });
   }, undefined, (e) => console.warn("satellite:", e));
@@ -476,7 +476,7 @@ function frame(t) {
       beamGeo.attributes.position.setXYZ(0, p.x, SAT_Y - 0.03, p.z); beamGeo.attributes.position.setXYZ(1, p.x, 0.002, p.z);
       beamGeo.attributes.position.needsUpdate = true; beam.material.opacity = fade * (satU >= 0 && satU <= 1 ? 1 : 0.25); beam.visible = true;
       cone.visible = true; cone.position.set(p.x, 0.002, p.z); cone.scale.set(1, SAT_Y - 0.03, 1); cone.material.opacity = 0.22 * beam.material.opacity;
-      if (sat) { sat.visible = true; sat.position.set(p.x, SAT_Y, p.z); sat.rotation.y = Math.atan2(d.x, d.z); for (const mm of satMats) mm.opacity = fade; }
+      if (sat) { sat.visible = true; sat.position.set(p.x, SAT_Y, p.z); sat.rotation.y = Math.atan2(-d.z, d.x); /* x along the track, wings across it */ for (const mm of satMats) mm.opacity = fade; }
     } else { beam.visible = cone.visible = false; if (sat) sat.visible = false; }
     placeCamera(t); world.updateMatrixWorld(); camera.updateMatrixWorld();
     // where the box's left edge falls in the view (canvas px): the view is placed so that it sits one gap after the arrow

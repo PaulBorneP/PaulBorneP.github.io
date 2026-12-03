@@ -286,7 +286,7 @@ new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gs
     const m = gl.scene, bb = new THREE.Box3().setFromObject(m), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
     const k = 110 / Math.max(size.x, size.y, size.z);
     m.position.sub(c).multiplyScalar(k); m.scale.multiplyScalar(k);
-    sat = new THREE.Group(); const tilt = new THREE.Group(); tilt.add(m); tilt.rotation.x = 0.9; sat.add(tilt); scene.add(sat); sat.visible = false;
+        sat = new THREE.Group(); sat.add(m); scene.add(sat); sat.visible = false;
   }, undefined, (e) => console.warn("satellite:", e));
 
 // ---------------------------------------------------------------- one frame at time t
@@ -338,7 +338,12 @@ function frame(t) {
       const f = clamp(u, -0.15, 1.15) * (A - 1), i = clamp(Math.floor(f), 0, A - 2);
       const [xa, ya] = trackPt(i, ft), [xb, yb] = trackPt(i + 1, ft), [x0, y0] = trackPt(0, ft), [x1, y1] = trackPt(A - 1, ft);
       const w = f - i, x = u < 0 || u > 1 ? lerp(x0, x1, u) : lerp(xa, xb, w), y = u < 0 || u > 1 ? lerp(y0, y1, u) : lerp(ya, yb, w);
-      if (sat) sat.position.set(x, -(y - SAT_UP), 200), sat.rotation.z = Math.atan2(-(y1 - y0), x1 - x0) - Math.PI / 2;
+      if (sat) {                                                 // upright, nose along the track, seen as the map is: turned 45 degrees, from 30 degrees above
+        sat.position.set(x, -(y - SAT_UP), 200);
+        const du = (M.xs[A - 1] - M.xs[0]), dv = (M.ys[A - 1] - M.ys[0]);   // the track's direction on the map: x along it, wings across it
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 6, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(-dv, du) - Math.PI / 4, 0)));
+        sat.quaternion.copy(q);
+      }
       // the radar beam: a narrow cone from the satellite down to the point being read
       const fa = Math.min(ramp(t, T.sat[0] - 0.3, T.sat[0]), 1 - ramp(t, T.sat[1], T.sat[1] + 0.3)) * condA * (u >= 0 && u <= 1 ? 1 : 0.3);
       g.globalAlpha = 0.28 * fa; g.fillStyle = "#f0453a"; g.beginPath(); g.moveTo(x - 2, y - SAT_UP + 18); g.lineTo(x + 2, y - SAT_UP + 18); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.fill();
