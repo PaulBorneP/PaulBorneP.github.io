@@ -76,7 +76,7 @@ p { margin: 0 0 14px; }
 /* one section per screen, a hairline between sections */
 main > section { min-height: 100svh; box-sizing: border-box; position: relative; }
 #ack::before { display: none; }
-#ack { min-height: 0 !important; }
+#ack, #bibtex { min-height: 0 !important; }
 main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(40%, 420px); transform: translateX(-50%); height: 2px; background: var(--ink); opacity: 0.45; }
 /* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
    it is drawn left to right with the reading progress */
