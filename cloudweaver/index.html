@@ -209,7 +209,12 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .sticky { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; padding: 28px 0 18px; }
 .wide { width: 100%; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 :root[data-anim=video] .m-scroll, :root[data-anim=scroll] .m-video { display: none; }
-.scrub { display: block; width: 100%; margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
+.scrub { display: block; width: 100%; margin: 10px auto 0; height: 22px; cursor: pointer; -webkit-appearance: none; appearance: none; background: transparent; --p: 0%; }
+/* as the time slider of the 3D viewer: a thin track filled in blue up to the position, a small bar for the thumb */
+.scrub::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #257de0 var(--p), var(--line) var(--p)); }
+.scrub::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #257de0 var(--p), var(--line) var(--p)); }
+.scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 22px; margin-top: -9px; border-radius: 2px; background: #257de0; border: 2px solid var(--bg); }
+.scrub::-moz-range-thumb { width: 6px; height: 20px; border-radius: 2px; background: #257de0; border: 2px solid var(--bg); }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
 /* video mode: no stops at all, the page scrolls freely (the animations play on their own) */
@@ -735,10 +740,10 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   // video mode: the slider under each animation follows it, and dragging it moves the animation
   for (const a of anims) {
     a.scrub = a.sec.querySelector(".scrub"); a.drag = false;
-    a.scrub.addEventListener("input", () => { a.drag = true; a.fr.contentWindow.postMessage({ cw: "seek", p: +a.scrub.value / 1000 }, "*"); });
+    a.scrub.addEventListener("input", () => { a.drag = true; a.scrub.style.setProperty("--p", `${a.scrub.value / 10}%`); a.fr.contentWindow.postMessage({ cw: "seek", p: +a.scrub.value / 1000 }, "*"); });
     a.scrub.addEventListener("change", () => { a.drag = false; });
   }
-  addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "time" && !a.drag) a.scrub.value = String(Math.round(e.data.p * 1000)); });
+  addEventListener("message", (e) => { const a = anims.find((x) => e.source === x.fr.contentWindow); if (a && e.data && e.data.cw === "time" && !a.drag) { a.scrub.value = String(Math.round(e.data.p * 1000)); a.scrub.style.setProperty("--p", `${e.data.p * 100}%`); } });
   // the seed figure's bar and the through-time viewer's slider move their clocks
   const seekClock = (id, p) => { if (VIDEO() && clk[id]) clk[id].t0 = performance.now() - clamp01(p) * DUR[id] * 1000; };
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
