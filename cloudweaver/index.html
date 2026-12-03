@@ -82,9 +82,13 @@ main > section { min-height: 100svh; box-sizing: border-box; position: relative;
 :root[data-sep="5"] main > section + section::before { left: 50%; width: 220px; height: 14px; top: -7px; transform: translateX(-50%); opacity: 0.6;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='14'%3E%3Cpath d='M0 7 C 9 0, 18 0, 27.5 7 S 46 14, 55 7 S 73 0, 82.5 7 S 101 14, 110 7 S 128 0, 137.5 7 S 156 14, 165 7 S 183 0, 192.5 7 S 211 14, 220 7' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3Cpath d='M0 7 C 9 14, 18 14, 27.5 7 S 46 0, 55 7 S 73 14, 82.5 7 S 101 0, 110 7 S 128 14, 137.5 7 S 156 0, 165 7 S 183 14, 192.5 7 S 211 0, 220 7' fill='none' stroke='%23257de0' stroke-width='1.6'/%3E%3C/svg%3E") center / contain no-repeat; }
 :root[data-sep] #ack::before, :root[data-sep] #ack::after { display: none; }
+main section h2 { display: inline-block; padding: 4px 14px; border: 1px solid var(--line); background: var(--panel); }   /* each section title in a box, as the figure labels */
+/* the pinned figures start below the page bar */
+.sticky { top: 92px; height: calc(100svh - 92px); padding-top: 12px; }
+.anim { width: min(100%, calc((100svh - 260px) * 16 / 9)) !important; }
 #ack::before { display: none; }
 #ack, #bibtex { min-height: 0 !important; }
-main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(40%, 420px); transform: translateX(-50%); height: 2px; background: var(--ink); opacity: 0.45; }
+main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: 100%; transform: translateX(-50%); height: 1px; background: var(--ink); opacity: 0.35; }
 /* the page bar: empty until the header's subtitle and links scroll up to it; each then stays there (docked), and the line under
    it is drawn left to right with the reading progress */
 #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 22px; padding: 10px 24px 0; min-height: 58px; box-sizing: border-box; pointer-events: none; }
@@ -332,20 +336,22 @@ pre.bib { border: 1px solid var(--line) !important; }
 -->
 
 <!-- the data (data.html): what is observed, a top view and a curtain, and what is wanted, the 3D cloud -->
+
+<section id="anim" class="scrolly anim-sec" style="height: 810vh">
+  <div class="sticky"><div class="wide">
+    <div class="ahead"><h2>Overview</h2>
+    <p class="kick">From one satellite image, a deterministic model predicts a single blurry average; CloudWeaver generates <b>many plausible 3D clouds</b>, each consistent with the image and with the observed curtain.</p></div>
+    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
+    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
+  </div></div>
+</section>
+
 <section id="data" class="figsec pin">
   <div class="wide pinw" style="display: block">
     <div class="ahead"><h2>Data</h2>
     <p class="kick">Geostationary imagers such as Meteosat's SEVIRI see clouds <b>from above</b>, over the whole disk every 15 minutes. Radar and lidar on CloudSat and CALIPSO measure their <b>vertical structure</b>, but only in a thin curtain under their track. CloudWeaver learns from both to produce what neither gives: the <b>full 3D cloud</b>.</p></div>
     <div class="anim"><iframe id="dataFrame" src="data.html" title="The data: a top view from Meteosat and a curtain from CloudSat, observed; the 3D cloud, wanted" loading="lazy"></iframe></div>
   </div>
-</section>
-
-<section id="anim" class="scrolly anim-sec" style="height: 810vh">
-  <div class="sticky"><div class="wide">
-    <div class="ahead"><h2>Overview</h2></div>
-    <div class="anim"><iframe id="animFrame" src="method.html?embed=scroll" title="From one satellite image to many possible 3D clouds: a deterministic baseline versus CloudWeaver, animated as you scroll"></iframe></div>
-    <input class="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the animation">
-  </div></div>
 </section>
 
 <!-- hidden for now
@@ -356,7 +362,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 -->
 
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
-<section id="train" class="scrolly anim-sec" style="height: 870vh">
+<section id="train" class="scrolly anim-sec" style="height: 1150vh">
   <div class="sticky"><div class="wide">
     <div class="ahead"><h2>Training</h2></div>
     <div class="anim"><iframe id="trainFrame" src="training.html?embed=scroll" title="CloudWeaver's training, animated as you scroll"></iframe></div>

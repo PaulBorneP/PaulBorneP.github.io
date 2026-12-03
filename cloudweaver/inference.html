@@ -380,7 +380,7 @@ function frame(t) {
   XMARK.forEach((ms, j) => ms.forEach((l) => { const a = j === k ? ease(ramp(ts, 0.15, 0.35)) * (1 - ease(ramp(ts, T.slot - 0.4, T.slot))) : 0; l.material.opacity = a; l.visible = a > 0.003; anyX = Math.max(anyX, a); }));
   label("lGiven", 820, 90, anyX);
   $("lCount").innerHTML = `curtain <span class="m" data-k="Cn">𝒞<sub>n</sub></span>, n = ${Math.max(nFast, k + 1)} <span class="d">/ ${NALL}</span>`;
-  label("lCount", 1420, 90, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - ease(ramp(t, T.nn[0] - 0.3, T.nn[0]))), "left");   // gone before the nearest-neighbour label comes
+  label("lCount", 1060, 165, (k >= 0 || nFast > 0 ? 1 : 0) * (1 - ease(ramp(t, T.nn[0] - 0.3, T.nn[0]))), "center");   // above the volume; gone before the nearest-neighbour label comes
   const blocky = t < T.render[0] + 0.4;
   if (volTex.userData.blocky !== blocky) { volTex.userData.blocky = blocky; volTex.minFilter = volTex.magFilter = blocky ? THREE.NearestFilter : THREE.LinearFilter; volTex.needsUpdate = true; }
   label("lNN", 720, 90, ease(ramp(t, T.nn[0], T.nn[0] + 0.4)) * (1 - ease(ramp(t, T.render[0], T.render[0] + 0.5))));

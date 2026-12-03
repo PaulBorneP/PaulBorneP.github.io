@@ -97,7 +97,7 @@ addEventListener("DOMContentLoaded", () => {
   <div class="lbl" id="lImg">top view <span class="m" data-k="I">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
   <div class="lbl p" id="lCond">encoder <span class="m" data-k="pcond">φ<sup>cond</sup></span></div>
   <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· 256 × 256 × 80</span></div>
-  <div class="lbl" id="lMask">CloudSat track <span class="m" data-k="M">ℳ</span></div>
+  <div class="lbl" id="lMask">track mask <span class="m" data-k="M">ℳ</span></div>
   <div class="lbl" id="lTok">tokens <span class="m" data-k="TM">𝒯<sub>ℳ</sub></span> <span class="d">· one per along-track pixel</span></div>
   <div class="lbl" id="lRope"><span class="sw" style="background:#8a63d2"></span>+ position along the track <span class="d">(RoPE)</span></div>
   <div class="lbl" id="lC0">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span></div>
@@ -151,12 +151,12 @@ T.steps = T.xattn[1] + 0.5; T.stepsEnd = T.steps + 10 * T.stepDur;
 // (the inpainting has its own animation: inpainting.html)
 T.inp = Infinity; T.out = [T.stepsEnd + 3.0, T.stepsEnd + 3.8]; T.end = T.out[1] + 0.3;
 const CAPS = [
-  [0.2, T.sat[0], `A <b>conditioning network</b> encodes the top view into a feature map`],
-  [T.sat[0], T.rope[0], `CloudSat's track selects the features under it: <b>one token per along-track pixel</b>`],
-  [T.rope[0], T.up[1], `<b>RoPE</b> tags each token with its position along the track, so that each curtain column can find the token right above it`],
-  [T.up[1], T.zoom[0], `<b>Flow matching</b>: a U-Net turns noise into a vertical curtain`],
-  [T.zoom[0], T.unzoom[1], `Inside the U-Net, curtain features get the <b>same RoPE</b> per column and a <b>height encoding</b> per row`],
-  [T.unzoom[1], T.end + 1, `Each U-Net block <b>cross-attends</b> to all the tokens, at every one of the N steps`],
+  [0.2, T.sat[0], `<span class="m" data-k="pcond">φ</span> encodes the top view <span class="m" data-k="I">𝓘</span> into features <span class="m" data-k="F">𝓕</span>`],
+  [T.sat[0], T.rope[0], `The track mask <span class="m" data-k="M">𝓜</span> selects the tokens <span class="m" data-k="TM">𝓣</span>`],
+  [T.rope[0], T.up[1], `<b>RoPE</b>: each token knows where it is along the track`],
+  [T.up[1], T.zoom[0], `<b>Flow matching</b>: <span class="m" data-k="pflow">φ</span> turns noise <span class="m" data-k="C0">𝓒</span> into a curtain <span class="m" data-k="C">𝓒</span>`],
+  [T.zoom[0], T.unzoom[1], `Columns get the same <b>RoPE</b>, rows a <b>height</b> encoding`],
+  [T.unzoom[1], T.end + 1, `<b>Cross-attention</b> to <span class="m" data-k="TM">𝓣</span> at each of the <span class="m" data-k="N">N</span> steps`],
 ];
 
 // ---------------------------------------------------------------- data
@@ -521,7 +521,7 @@ if (qs.get("embed") === "scroll") {
 }
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && visible) { t += dt; if (t > T.end) { t = 0; } }
+  if (playing && visible) { t += dt * 0.75;   /* a slower pace */ if (t > T.end) { t = 0; } }
   if (visible) frame(t);
   requestAnimationFrame(loop);
 }

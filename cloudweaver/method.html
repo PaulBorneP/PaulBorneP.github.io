@@ -112,7 +112,7 @@ addEventListener("DOMContentLoaded", () => {
     <span class="f" id="chipF">FDL<small>deterministic</small></span>
     <span class="c" id="chipC" style="opacity:0"><span aria-hidden="true">🧵</span> CloudWeaver<small>generative</small></span></div>
   <div class="el" id="view"><canvas id="gl"></canvas></div>
-  <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed curtain <span class="m" data-k="C">𝒞</span> · CloudSat</div></div>
+  <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed curtain <span class="m" data-k="C">𝒞</span></div></div>
   <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
     <div id="divider" style="display:none"></div>
     <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">FDL</div>
@@ -338,7 +338,7 @@ const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xf045
 cone.renderOrder = 6; world.add(cone); cone.visible = false;
 
 // CloudSat (its meshes are Draco-compressed: the decoder comes from Google's CDN, as in three.js's examples)
-const SAT_Y = BOX_H + 0.5;                                 // high enough that its beam shows above the clouds
+const SHOW_SAT = false, SAT_Y = BOX_H + 0.5;                                 // high enough that its beam shows above the clouds
 let sat = null; const satMats = [];
 new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/"))
   .load(U("models/cloudsat.glb"), (g) => {
@@ -471,7 +471,7 @@ function frame(t) {
     band.visible = moving && rev > 0;
     if (band.visible) { const c = Math.round(rev * (A - 1)), i0 = clamp(c - BAND, 0, A - 2), i1 = clamp(c + BAND, 1, A - 1);
       band.geometry.setDrawRange(i0 * 6, (i1 - i0) * 6); }
-    if (satU !== null) {
+    if (SHOW_SAT && satU !== null) {   /* no satellite in this figure: the observed curtain alone */
       const { p, d } = along(satU);
       beamGeo.attributes.position.setXYZ(0, p.x, SAT_Y - 0.03, p.z); beamGeo.attributes.position.setXYZ(1, p.x, 0.002, p.z);
       beamGeo.attributes.position.needsUpdate = true; beam.material.opacity = fade * (satU >= 0 && satU <= 1 ? 1 : 0.25); beam.visible = true;
