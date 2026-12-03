@@ -71,6 +71,13 @@ p { margin: 0 0 14px; }
 .links a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 14.5px; font-weight: 600; }
 .links a:hover { text-decoration: none; background: var(--ink); color: var(--panel); }
 .links a.soon { color: var(--dim); border-color: var(--soft); pointer-events: none; }
+/* the scrubbers show only while the pointer is over their animation (always on touch screens) */
+@media (hover: hover) { .scrub { opacity: 0; transition: opacity 0.25s; } section:hover .scrub, .scrub:focus-within { opacity: 1; } }
+/* one section per screen, a hairline between sections */
+main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px solid var(--line); }
+main > section:first-child { border-top: 0; }
+:root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
+:root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
