@@ -492,7 +492,7 @@ let scale = 1;
 function fit() {
   // a narrow, tall frame (phones): the titles and captions leave the 1600 x 900 picture for the space around it,
   // at reading size, and the labels in the picture grow
-  const portrait = innerHeight > innerWidth * 0.75;
+  const portrait = innerWidth < 700 && innerHeight > innerWidth * 0.75;
   document.body.classList.toggle("portrait", portrait);
   for (const id of ["head", "cap"]) { const e = document.getElementById(id); if (e) (portrait ? document.body : $("stage")).appendChild(e); }
   scale = Math.min(innerWidth / 1600, innerHeight / 900);
