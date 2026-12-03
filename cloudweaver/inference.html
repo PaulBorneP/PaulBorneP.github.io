@@ -185,7 +185,7 @@ const NOISE = new Uint8Array(L * NS).map(() => Math.floor(rnd() * 256));
 const CROSS = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([sa]) => ({ s: sa, x: lerp(a[0], a[2], sa), z: lerp(a[1], a[3], sa) })));
 // the noise input of curtain k, drawn in square grains: C_t on the path noise -> sample (s = t, in 10 steps), its given
 // columns drawn on top, at full resolution, once they have landed
-const NPW = 280, NPH = 88, GR = 8, GC = NPW / GR, GRW = Math.round(NPH / GR);
+const NPW = 280, NPH = 88, GR = 4, GC = NPW / GR, GRW = Math.round(NPH / GR);
 const noiseCv = { c: Object.assign(document.createElement("canvas"), { width: NPW, height: NPH }), key: "" };
 function noiseIn(k, landed, s = 0) {
   const key = `${k}|${landed}|${s}`; if (noiseCv.key === key) return noiseCv.c; noiseCv.key = key;
