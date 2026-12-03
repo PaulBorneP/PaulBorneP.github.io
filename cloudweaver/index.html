@@ -487,7 +487,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 
 <section id="seeds" class="scrolly vid-sec" style="height: 420vh">
   <div class="sticky"><div class="wide">
-    <div class="ahead full"><h2>Same top view, different 3D clouds</h2>
+    <div class="ahead full"><h2>Diversity</h2>
     <p class="kick">CloudWeaver is <b>generative</b>: one top view has many plausible 3D clouds, and we can move smoothly between these samples.<span class="m-scroll"> Scroll to move between them.</span></p></div>
     <div class="sframe">
     <div class="shead">
@@ -512,7 +512,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 
 <section id="time" class="scrolly vid-sec" style="height: 400vh">
   <div class="sticky"><div class="wide">
-    <div class="ahead full"><h2>Through time</h2>
+    <div class="ahead full"><h2>Temporal evolution</h2>
     <p class="kick">MSG / SEVIRI takes an image every 15 minutes: generating a 3D cloud for each one lets us <b>follow the cloud's evolution in 3D</b>.<span class="m-scroll"> Scroll to move through time.</span></p></div>
     <div class="tview"><iframe id="timeFrame" src="viewer.html?embed=series" title="CloudWeaver 3D viewer through time" loading="lazy"></iframe></div>
   </div></div>
@@ -926,7 +926,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
 <script>
 // the header's subtitle and links are caught by the bar when they reach it: the original hides, the bar's copy shows in its place
 { const bar = document.getElementById("bar"), prog = bar.querySelector(".prog");
-  const SHORT = { seeds: "Diversity", time: "Through time" }, nav = bar.querySelector(".bsec");
+  const SHORT = { seeds: "Diversity", time: "Temporal evolution" }, nav = bar.querySelector(".bsec");
   const secs = [...document.querySelectorAll("main > section")].filter((s) => s.id && s.querySelector("h2") && !["bibtex", "ack"].includes(s.id) && getComputedStyle(s).display !== "none");
   const cells = secs.map((s) => { const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = SHORT[s.id] || s.querySelector("h2").textContent.trim(); nav.appendChild(a); return a; });
   const pairs = [[document.querySelector("header.hero .sub"), bar.querySelector(".bt")], [document.querySelector("header.hero .links"), bar.querySelector(".bl")]];
