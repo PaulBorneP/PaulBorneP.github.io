@@ -101,14 +101,14 @@ addEventListener("DOMContentLoaded", () => {
   <div class="lbl" id="lTok">tokens <span class="m" data-k="TM">𝒯<sub>ℳ</sub></span> <span class="d">· one per along-track pixel</span></div>
   <div class="lbl" id="lRope"><span class="sw" style="background:#8a63d2"></span>+ position along the track <span class="d">(RoPE)</span></div>
   <div class="lbl" id="lC0">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span></div>
-  <div class="lbl" id="lFlow">U-Net <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
+  <div class="lbl" id="lFlow">denoiser <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
   <div class="lbl" id="lC1">predicted clean curtain <span class="m" data-k="pflowCt">φ<sup>flow</sup>(𝒞<sub>t</sub>)</span></div>
   <div class="lbl p" id="lStep"></div>
   <div class="lbl p" id="lN">× <span class="m" data-k="N">N</span></div>
-  <div class="lbl" id="lLat">U-Net features <span class="d">· height × along-track</span></div>
-  <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ the same position along the track <span class="d">on each column</span></div>
+  <div class="lbl" id="lLat">denoiser features <span class="d">· height × along-track</span></div>
+  <div class="lbl" id="lRope2"><span class="sw" style="background:#8a63d2"></span>+ pixel along track</div>
   <div class="lbl" id="lX">cross-attention <span class="d">· all tokens → each block</span></div>
-  <div class="lbl" id="lVpe"><span class="sw" style="background:#3f9e55"></span>+ height <span class="d">on each row</span></div>
+  <div class="lbl" id="lVpe"><span class="sw" style="background:#3f9e55"></span>+ pixel height</div>
   <div id="cap"></div>
 </div>
 <button id="pause" type="button" aria-label="Pause"><svg class="i-pause" viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
@@ -154,7 +154,7 @@ const CAPS = [
   [0.2, T.sat[0], `<span class="m" data-k="pcond">φ</span> encodes the top view <span class="m" data-k="I">𝓘</span> into features <span class="m" data-k="F">𝓕</span>`],
   [T.sat[0], T.rope[0], `The track mask <span class="m" data-k="M">𝓜</span> selects the tokens <span class="m" data-k="TM">𝓣</span>`],
   [T.rope[0], T.up[1], `<b>RoPE</b>: each token knows where it is along the track`],
-  [T.up[1], T.zoom[0], `<b>Flow matching</b>: <span class="m" data-k="pflow">φ</span> turns noise <span class="m" data-k="C0">𝓒</span> into a curtain <span class="m" data-k="C">𝓒</span>`],
+  [T.up[1], T.zoom[0], `<b>Flow matching</b>: the denoiser <span class="m" data-k="pflow">φ</span> turns noise <span class="m" data-k="C0">𝓒</span> into a curtain <span class="m" data-k="C">𝓒</span>`],
   [T.zoom[0], T.unzoom[1], `Columns get the same <b>RoPE</b>, rows a <b>height</b> encoding`],
   [T.unzoom[1], T.end + 1, `<b>Cross-attention</b> to <span class="m" data-k="TM">𝓣</span> at each of the <span class="m" data-k="N">N</span> steps`],
 ];
@@ -187,7 +187,8 @@ const CV = { c0: curtCanvas("c0"), c1: curtCanvas("c1") };
 function drawState(id, k, src = TRAJ) {
   const C = CV[id]; if (C.k === k) return; C.k = k;
   const d = C.img.data;
-  for (let i = 0; i < L * A; i++) { const r = src.v[k * L * A + i] * 3; d.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * i); }
+  const G = k === 0 && src === TRAJ ? 3 : 1;   // the noise C_0 in coarser grains
+  for (let i = 0; i < L * A; i++) { const ii = G > 1 ? (Math.floor(Math.floor(i / A) / G) * G) * A + Math.floor((i % A) / G) * G : i, r = src.v[k * L * A + ii] * 3; d.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * i); }
   C.x.putImageData(C.img, 0, 0);
 }
 
@@ -206,7 +207,7 @@ const BLOCKS = [[104, 44], [74, 30], [48, 19], [30, 11], [48, 19], [74, 30], [10
 const BGAP = 36, BX0 = 800 - (BLOCKS.reduce((s, b) => s + b[0], 0) + BGAP * (BLOCKS.length - 1)) / 2;
 const blockX = (i) => BX0 + BLOCKS.slice(0, i).reduce((s, b) => s + b[0] + BGAP, 0) + BLOCKS[i][0] / 2;
 C0.x = BX0 - LGAP - C0.w / 2; C1.x = blockX(6) + BLOCKS[6][0] / 2 + LGAP + C1.w / 2;   // one gap either side of the U-Net
-const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 20, ch: 15 };
+const GRID = { x: 800, y: 640, rows: 10, cols: K, cw: 16, ch: 16 };   // square cells
 
 // the top view and the feature map lie flat, in isometric view: turned 45 degrees in their plane, rows halved.
 // k = 0 is the map facing the viewer, k = 1 the isometric diamond (the top view turns from one to the other)
@@ -384,11 +385,11 @@ function frame(t) {
   const aC0 = ease(ramp(t, T.dec[0], T.dec[0] + 0.5)) * aD * (1 - away);
   const aC1 = ease(ramp(t, T.dec[0] + 1.0, T.dec[1])) * aD * (1 - away);
   drawState("c0", curIn); place("c0", C0.x, DEC_Y, C0.w, C0.h, aC0); frameRect(C0.x, DEC_Y, C0.w, C0.h, COL.ink, aC0);
-  label("lC0", C0.x, DEC_Y - C0.h / 2 - 20, aC0, "center");
+  label("lC0", C0.x, DEC_Y - C0.h / 2 - 30, aC0, "center");
   if (curOut >= 0) drawState("c1", curOut, XP);
   place("c1", C1.x, DEC_Y, C1.w, C1.h, curOut >= 0 ? aC1 : 0); frameRect(C1.x, DEC_Y, C1.w, C1.h, COL.ink, aC1);
-  label("lC1", C1.x, DEC_Y - C1.h / 2 - 20, aC1, "center");
-  label("lStep", C0.x, DEC_Y + C0.h / 2 + 22, aC0 * (t >= T.steps && t < T.stepsEnd + 0.6 ? 1 : 0), "center");
+  label("lC1", C1.x, DEC_Y - C1.h / 2 - 30, aC1, "center");
+  label("lStep", C0.x, DEC_Y + C0.h / 2 + 32, aC0 * (t >= T.steps && t < T.stepsEnd + 0.6 ? 1 : 0), "center");
   if (t >= T.steps) $("lStep").innerHTML = `<span class="m" data-k="Ct">𝒞<sub>t</sub></span> <span class="d">· t = ${(Math.min(curIn, NSTEP) / NSTEP).toFixed(1)}</span>`;
   // the blocks
   BLOCKS.forEach(([w, h], i) => {
@@ -411,7 +412,7 @@ function frame(t) {
   const loopA = aC1;
   if (loopA > 0) {
     g.globalAlpha = loopA; g.strokeStyle = COL.wire; g.lineWidth = 2; g.setLineDash([7, 6]);
-    const yl = DEC_Y + 84, xa = C1.x - C1.w / 2 - 40, xb = C0.x + C0.w / 2 + 30;
+    const yl = DEC_Y + 100, xa = C1.x - C1.w / 2 - 40, xb = C0.x + C0.w / 2 + 30;
     g.beginPath(); g.moveTo(xa, DEC_Y); g.lineTo(xa, yl); g.lineTo(xb, yl); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     arrow(xb, yl, xb, DEC_Y + 6, COL.wire, loopA, 2, [7, 6]);
     if (inStep > 0.78) { const v = (inStep - 0.78) / 0.22, P = [[xa, DEC_Y], [xa, yl], [xb, yl], [xb, DEC_Y]], seg = v * 3, s = Math.min(2, Math.floor(seg)), w = seg - s;
@@ -452,26 +453,24 @@ function frame(t) {
       const n = TRAJ.v[(Math.round(j * (L - 1) / (rows - 1))) * A + tokIdx[k]] / 255;     // C_0 at that cell, as texture
       let c = [lerp(236, 120, n), lerp(236, 120, n), lerp(236, 120, n)];
       g.globalAlpha = gA; g.fillStyle = rgbs(c); g.fillRect(x0 + k * cw + 1, y0 + j * ch + 1, cw - 2, ch - 2);
-      if (rIn > 0) { g.globalAlpha = gA * 0.5 * rIn; g.fillStyle = ropeCol(k); g.fillRect(x0 + k * cw + 1, y0 + j * ch + 1, cw - 2, (ch - 2) / 2); }
-      if (vIn > 0) { g.globalAlpha = gA * 0.5 * vIn; g.fillStyle = vpeCol(j); g.fillRect(x0 + k * cw + 1, y0 + j * ch + 1 + (ch - 2) / 2, cw - 2, (ch - 2) / 2); }
+      const cx0 = x0 + k * cw + 1, cy0 = y0 + j * ch + 1, cx1 = cx0 + cw - 2, cy1 = cy0 + ch - 2;
+      if (rIn > 0) { g.globalAlpha = gA * 0.6 * rIn; g.fillStyle = ropeCol(k); g.beginPath(); g.moveTo(cx0, cy0); g.lineTo(cx1, cy0); g.lineTo(cx0, cy1); g.fill(); }
+      if (vIn > 0) { g.globalAlpha = gA * 0.6 * vIn; g.fillStyle = vpeCol(j); g.beginPath(); g.moveTo(cx1, cy0); g.lineTo(cx1, cy1); g.lineTo(cx0, cy1); g.fill(); }
     }
     g.globalAlpha = 1;
-    label("lLat", x0, y0 - 26, gA * (1 - ramp(t, T.ropeC[0] - 0.35, T.ropeC[0])));
+    label("lLat", x0, y0 - 30, gA * (1 - ramp(t, T.ropeC[0] - 0.35, T.ropeC[0])));
     // RoPE row above the grid, then into the columns
     const ra = ease(ramp(t, ...T.ropeC)) * fadeAll * gOut;
     if (ra > 0 && rIn < 1) {
       for (let k = 0; k < cols; k++) cube(x0 + k * cw + cw / 2, lerp(y0 - 34, y0 + ch / 2, rIn), 12, ropeCol(k), ra * (1 - rIn * 0.85));
-      g.globalAlpha = ra * (1 - rIn); g.fillStyle = COL.ink; g.font = "600 22px system-ui"; g.fillText("+", x0 + cols * cw + 10, y0 - 26); g.globalAlpha = 1;
     }
-    label("lRope2", x0, y0 - 64, ra, "left");
+    label("lRope2", x0, y0 - 34 - 6 - 11 - $("lRope2").offsetHeight / 2, ra * (1 - rIn), "left");   // above the row, as far from it as the height label from its column
     // vertical PE column left of the grid, then into the rows
     const va = ease(ramp(t, ...T.vpe)) * fadeAll * gOut;
     if (va > 0 && vIn < 1) {
       for (let j = 0; j < rows; j++) cube(lerp(x0 - 34, x0 + cw / 2, vIn), y0 + j * ch + ch / 2, 12, vpeCol(j), va * (1 - vIn * 0.85));
-      g.globalAlpha = va * (1 - vIn); g.fillStyle = COL.ink; g.font = "600 22px system-ui"; g.fillText("+", x0 - 58, y0 + rows * ch / 2 + 8); g.globalAlpha = 1;
     }
-    label("lVpe", x0, y0 + rows * ch + 26, va, "left");
-    frameRect(x, y, cols * cw + 6, rows * ch + 6, COL.ink, gA, 2.5);
+    { const w = $("lVpe").offsetWidth; label("lVpe", x0 - 34 - 6 - 11 - w, y0 + rows * ch / 2, va * (1 - vIn), "left"); }   // to the left of the column
   }
   // caption
   const cap = CAPS.find(([a, b]) => t >= a && t < b);
