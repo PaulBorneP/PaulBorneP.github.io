@@ -72,12 +72,27 @@ p { margin: 0 0 14px; }
 .links a:hover { text-decoration: none; background: var(--ink); color: var(--panel); }
 .links a.soon { color: var(--dim); border-color: var(--soft); pointer-events: none; }
 /* the scrubbers show only while the pointer is over their animation (always on touch screens) */
-@media (hover: hover) { .scrub { opacity: 0; transition: opacity 0.25s; } section:hover .scrub, .scrub:focus-within { opacity: 1; } }
+@media (hover: hover) { .scrub { opacity: 0; transition: opacity 0.25s; } .wide:has(.anim:hover) .scrub, .scrub:hover, .scrub:focus-visible { opacity: 1; } }
 /* one section per screen, a hairline between sections */
 main > section { min-height: 100svh; box-sizing: border-box; border-top: 1px solid var(--line); }
 main > section:first-child { border-top: 0; }
 :root[data-theme=dark] main > section { border-top-color: rgba(255, 255, 255, 0.14); }
 :root:not([data-theme=dark]) main > section { border-top-color: rgba(0, 0, 0, 0.12); }
+/* the page bar: the paper's name, its sections and links, once the header has scrolled away */
+#bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; gap: 22px; padding: 9px 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--soft);
+  transform: translateY(-100%); transition: transform 0.25s; font-size: 13.5px; }
+#bar.on { transform: none; }
+main > section { scroll-margin-top: 44px; }
+section.pin > .pinw { top: 56px !important; }
+#bar .bt { font-weight: 700; color: var(--ink); white-space: nowrap; }
+#bar nav { display: flex; gap: 16px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+#bar nav a { color: var(--dim); white-space: nowrap; }
+#bar nav a.cur { color: var(--ink); }
+#bar .bl { display: flex; gap: 8px; }
+#bar .bl a { padding: 3px 10px; border: 1px solid var(--soft); color: var(--ink); font-weight: 600; white-space: nowrap; }
+#bar .bl a.paper { background: #257de0; border-color: #257de0; color: #fff; }
+@media (max-width: 760px) { #bar nav { display: none; } #bar { justify-content: space-between; } }
 /* the paper: the one blue button */
 .links a.paper { background: #257de0; border-color: #257de0; color: #fff; cursor: default; }
 :root[data-theme=dark] .links a.paper { background: #338ced; border-color: #338ced; }
@@ -268,10 +283,12 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
 </header>
 
 <main class="wrap">
+<!-- hidden for now
 <section id="abstract">
   <h2>Abstract</h2>
   <p>Understanding clouds and their radiative effects requires knowing their three-dimensional structure, which remains largely unobserved. Passive satellite imagers provide abundant top-view images, while radar and LiDAR sensors reveal vertical cloud properties only along a 1-pixel wide 2D vertical curtain. Reconstructing dense 3D cloud fields from a single top-view image is under-constrained, leading deterministic models to produce overly smooth, unrealistic predictions. We introduce <b>CloudWeaver</b>, a generative approach that produces diverse, plausible 3D cloud fields from a single satellite image. To overcome the lack of dense 3D ground truth, we train a conditional flow-matching model to generate vertical cloud curtains at arbitrary positions and orientations, supervised by observed radar and LiDAR curtains. At inference, we assemble a full volume by sampling intersecting curtains, enforcing consistency at their intersections, and interpolating the remaining gaps. Experiments on two datasets demonstrate substantial improvements in distributional realism while maintaining competitive pointwise accuracy and strong probabilistic performance.</p>
 </section>
+-->
 
 <section id="idea">
   <p class="lead">Recovering the 3D structure of a cloud from a satellite image alone is an <b>ambiguous</b> task: many different clouds look the same from above. Instead of regressing one blurry average, <b>CloudWeaver samples from the distribution of plausible 3D cloud structures</b>.</p>
@@ -296,10 +313,12 @@ pre.bib { border: 0 !important; border-left: 1px solid var(--soft) !important; b
   </div></div>
 </section>
 
+<!-- hidden for now
 <section id="method">
   <h2>Method</h2>
   <p>Radar and LiDAR only observe clouds along a one-pixel-wide vertical curtain under the satellite track. CloudWeaver learns a conditional flow-matching model of these curtains given the top-view image, for any line through it. At inference it weaves a full volume from many intersecting curtains, each consistent with the ones already drawn, and fills the remaining gaps.</p>
 </section>
+-->
 
 <!-- training animation (training.html): the training figure, step by step, on real data of the same scene -->
 <section id="train" class="scrolly anim-sec" style="height: 870vh">
@@ -784,6 +803,20 @@ document.getElementById("copy").addEventListener("click", async (e) => {
       tip.style.left = `${px + (px > r.width / 2 ? -tip.offsetWidth - 10 : 10)}px`; tip.style.top = "26px"; });
     hit.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
   } }
+</script>
+<div id="bar" aria-label="Page bar"><a class="bt" href="#">🧵 CloudWeaver</a><nav aria-label="Sections"></nav>
+  <div class="bl"><a class="paper" href="#" onclick="return false" title="The paper is coming soon">Paper</a><a href="https://github.com/PaulBorneP/CloudWeaver">Code</a><a href="https://source.coop/taco/3dclouds">Data</a></div></div>
+<script>
+// the page bar: appears once the header is gone; one link per visible section, the current one highlighted
+{ const bar = document.getElementById("bar"), nav = bar.querySelector("nav"), hero = document.querySelector("header.hero");
+  const SHORT = { "phys-sec": "Realism", seeds: "Diversity", time: "Time" };
+  const secs = [...document.querySelectorAll("main > section")].filter((s) => s.id && s.querySelector("h2") && s.offsetParent !== null && !["bibtex", "ack"].includes(s.id));
+  for (const s of secs) { const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = SHORT[s.id] || s.querySelector("h2").textContent.trim(); nav.appendChild(a); }
+  const links = [...nav.children];
+  const upd = () => { bar.classList.toggle("on", hero.getBoundingClientRect().bottom < 0);
+    let k = -1; secs.forEach((s, j) => { if (s.getBoundingClientRect().top < innerHeight * 0.4) k = j; });
+    links.forEach((a, j) => a.classList.toggle("cur", j === k)); };
+  addEventListener("scroll", upd, { passive: true }); upd(); }
 </script>
 </body>
 </html>
