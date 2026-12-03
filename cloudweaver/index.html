@@ -150,7 +150,12 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .scrub { display: block; width: 100%; margin: 10px auto 0; height: 22px; accent-color: var(--ink); cursor: pointer; }
 :root[data-anim=scroll] .scrub { display: none; }
 :root[data-anim=video] #seedBar { cursor: pointer; }
-:root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: 320vh !important; }   /* video mode: a stop of a little over two screens per animation */
+/* video mode: no stops at all, the page scrolls freely (the animations play on their own) */
+:root[data-anim=video] section.anim-sec, :root[data-anim=video] section.vid-sec { height: auto !important; }
+:root[data-anim=video] section.anim-sec .sticky, :root[data-anim=video] section.vid-sec .sticky { position: static; height: auto; min-height: 0; }
+:root[data-anim=video] section.vid-sec .sticky { height: 100svh; }
+:root[data-anim=video] section.pin::after { display: none; }
+:root[data-anim=video] section.pin > .pinw { position: static; }
 .sframe { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); padding: 16px 20px 24px; overflow: hidden; }   /* framed like the animations */
 .shead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .shead h2 { margin: 0; }
