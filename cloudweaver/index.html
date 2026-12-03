@@ -305,7 +305,13 @@ section.scrolly { padding: 0; position: relative; width: 100vw; margin-left: cal
 .wide { max-width: var(--w); margin: 0 auto; }                                   /* figures in the same centred column as the text */
 .anim, .sframe { border: 0 !important; background: transparent !important; }   /* no frame: only the 3D viewers keep one */
 .sframe { padding: 6px 0 12px !important; }
-.kick, .lead { font-weight: 300; }
+/* one style for every section's intro text, and one for the smaller text under it */
+main section .kick, #results > .pinw > p:first-of-type { font: 400 17px/1.55 var(--font); color: var(--text); margin: 4px 0 14px; max-width: none; }
+main section .kick b, #results > .pinw > p:first-of-type b { font-weight: 650; color: var(--ink); }
+@media (max-width: 700px) { main section .kick, #results > .pinw > p:first-of-type { font-size: 15px; } }
+.ack, #results .subh .subd { font-size: 15px; color: var(--dim); }
+#results .subh { font-size: 20px; }
+.lead { font-weight: 300; }
 .stat { border: 0 !important; background: transparent !important; padding: 4px 0 !important; }   /* the stat tiles unframed too */
 .stat .k { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; color: var(--text); }   /* readable: RMSE, CRPS, KID */
 pre.bib { border: 1px solid var(--line) !important; }
@@ -901,6 +907,11 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const pairs = [[document.querySelector("header.hero .sub"), bar.querySelector(".bt")], [document.querySelector("header.hero .links"), bar.querySelector(".bl")]];
   // where to land for a section, the same for the arrow keys and the bar's links: its separator right under the docked bar,
   // and never before the bar is complete (the first section)
+  const endPad = () => { const f = document.querySelector("footer"), b = document.getElementById("bibtex"); if (!f || !b) return;
+    f.style.paddingBottom = ""; const was = bar.classList.contains("on"); bar.classList.add("on"); const bh = bar.offsetHeight; if (!was) bar.classList.remove("on");
+    const rest = document.documentElement.scrollHeight - (b.getBoundingClientRect().top + scrollY);
+    const need = innerHeight - bh - rest; if (need > 0) f.style.paddingBottom = `${56 + need}px`; };
+  addEventListener("load", endPad); addEventListener("resize", endPad); setTimeout(endPad, 1500);
   window.cwLand = (s) => {
     const was = bar.classList.contains("on"); bar.classList.add("on");          // measured as docked (the section row shown)
     const bh = bar.offsetHeight, L = pairs[1][0].getBoundingClientRect(), D = pairs[1][1].getBoundingClientRect(); if (!was) bar.classList.remove("on");
