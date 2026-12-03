@@ -203,6 +203,11 @@ loader.load(U("models/msg.glb"), (g) => { msg = fit(g.scene, 0.34); msg.position
 loader.load(U("models/cloudsat.glb"), (g) => { cs = fit(g.scene, 0.3); G[1].add(cs); /* y-up, wings along its z: flown with x along the track */ }, undefined, (e) => console.warn("cloudsat:", e));
 // Meteosat looks at the whole top view: four thin lines from it to the corners
 const fovMat = new THREE.LineBasicMaterial({ color: 0x8fcdf2, transparent: true, opacity: 0.55 });
+// the boxes and Meteosat's lines of sight follow the theme: light on dark, dark on light
+const lineTheme = () => { const dark = document.documentElement.dataset.theme === "dark";
+  edgeMat.color.set(dark ? 0xffffff : 0x111111); edgeMat.opacity = dark ? 0.5 : 0.6;
+  fovMat.color.set(dark ? 0x8fcdf2 : 0x1f4f7a); fovMat.opacity = dark ? 0.55 : 0.7; };
+lineTheme(); addEventListener("cw-theme", lineTheme);
 G[0].add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([x, z]) => [new THREE.Vector3(0.5, SAT_MSG - 0.08, 0.5), new THREE.Vector3(x, 0.002, z)])), fovMat));
 
 // ---------------------------------------------------------------- labels at projected points
