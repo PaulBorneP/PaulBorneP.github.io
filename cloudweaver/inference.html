@@ -95,7 +95,7 @@ addEventListener("DOMContentLoaded", () => {
   <div class="lbl" id="lImg">top view <span class="m" data-k="I">ℐ</span> <span class="d">· MSG / SEVIRI</span></div>
   <div class="lbl p" id="lEnc">encoder <span class="m" data-k="pcond">φ<sup>cond</sup></span></div>
   <div class="lbl" id="lFeat">features <span class="m" data-k="F">ℱ</span> <span class="d">· once per image</span></div>
-  <div class="lbl p" id="lNet">U-Net <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
+  <div class="lbl p" id="lNet">denoiser <span class="m" data-k="pflow">φ<sup>flow</sup></span></div>
   <div class="lbl" id="lCount"></div>
   <div class="lbl" id="lNN">nearest neighbour <span class="d">· each empty voxel takes the value of the closest curtain</span></div>
   <div class="lbl" id="lNoise">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span> <span class="d">+ given columns</span> <span class="m" data-k="Rn">ℛ<sub>n</sub></span></div>
@@ -183,14 +183,21 @@ const GIVEN = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => 
 const NOISE = new Uint8Array(L * NS).map(() => Math.floor(rnd() * 256));
 // curtain k's crossings with the earlier first-five curtains: where along it (s) and where in the box (x, z)
 const CROSS = LINES.slice(0, NFIRST).map((a, k) => LINES.slice(0, k).map((b) => cross(a, b)).filter(Boolean).map(([sa]) => ({ s: sa, x: lerp(a[0], a[2], sa), z: lerp(a[1], a[3], sa) })));
-// the noise input of curtain k, its given columns filled in once they have landed
-const noiseCv = { c: Object.assign(document.createElement("canvas"), { width: NS, height: L }), key: "" };
-function noiseIn(k, landed) {
-  const key = `${k}|${landed}`; if (noiseCv.key === key) return noiseCv.c; noiseCv.key = key;
-  const x = noiseCv.c.getContext("2d"), im = x.createImageData(NS, L), given = new Uint8Array(NS);
-  if (landed) for (const { s: sa } of CROSS[k]) { const i = Math.round(sa * (NS - 1)); for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < NS) given[j] = 1; }
-  for (let lv = 0; lv < L; lv++) for (let i = 0; i < NS; i++) { const o = lv * NS + i, r = (given[i] ? CURT[k][o] : NOISE[o]) * 3; im.data.set([LUT[r], LUT[r + 1], LUT[r + 2], 255], 4 * o); }
-  x.putImageData(im, 0, 0); return noiseCv.c;
+// the noise input of curtain k, drawn in square grains: C_t on the path noise -> sample (s = t, in 10 steps), its given
+// columns drawn on top, at full resolution, once they have landed
+const NPW = 280, NPH = 88, GR = 8, GC = NPW / GR, GRW = Math.round(NPH / GR);
+const noiseCv = { c: Object.assign(document.createElement("canvas"), { width: NPW, height: NPH }), key: "" };
+function noiseIn(k, landed, s = 0) {
+  const key = `${k}|${landed}|${s}`; if (noiseCv.key === key) return noiseCv.c; noiseCv.key = key;
+  const x = noiseCv.c.getContext("2d"), gh = NPH / GRW;
+  for (let r = 0; r < GRW; r++) for (let c = 0; c < GC; c++) {
+    const i = Math.round((c + 0.5) / GC * (NS - 1)), lv = Math.round((r + 0.5) / GRW * (L - 1)), o = lv * NS + i;
+    const v = Math.round(lerp(NOISE[o], CURT[k][o], s)) * 3;
+    x.fillStyle = `rgb(${LUT[v]},${LUT[v + 1]},${LUT[v + 2]})`; x.fillRect(c * GR, r * gh, GR, gh + 0.5);
+  }
+  if (landed) for (const { s: sa } of CROSS[k]) { const i = Math.round(sa * (NS - 1));
+    for (let lv = 0; lv < L; lv++) { const v = CURT[k][lv * NS + i] * 3; x.fillStyle = `rgb(${LUT[v]},${LUT[v + 1]},${LUT[v + 2]})`; x.fillRect(sa * NPW - 2.5, lv / L * NPH, 5, NPH / L + 0.5); } }
+  return noiseCv.c;
 }
 
 // ---------------------------------------------------------------- 3D
@@ -390,11 +397,11 @@ function frame(t) {
   { let mn = 1e9; for (const x of [0, 1]) for (const y of [0, BOX_H]) for (const z of [0, 1]) { const v = new THREE.Vector3(x, y, z).project(camera); mn = Math.min(mn, (v.x + 1) / 2 * VW); }
     glc.style.left = `${VOL_L - mn}px`; }                       // the box's left edge one gap after the U-Net
   fx.clearRect(0, 0, 1600, 900);
-  const NP = { x: NET.x, y: NET.y + NET.h / 2 + GAP + 44, w: 280, h: 88 };          // the noise input, one gap under the U-Net
+  const NP = { x: NET.x, y: NET.y + NET.h / 2 + GAP + 44, w: NPW, h: NPH };          // the noise input, one gap under the U-Net
   const aP = k >= 0 ? ease(ramp(ts, 0.1, 0.35)) * fadeL : 0;
   if (aP > 0) {
     const landed = ts > 0.8;
-    fx.globalAlpha = aP; fx.imageSmoothingEnabled = false; fx.drawImage(noiseIn(k, landed), NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
+    fx.globalAlpha = aP; fx.imageSmoothingEnabled = false; fx.drawImage(noiseIn(k, landed, Math.floor(stepU * 10) / 10), NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
     fx.strokeStyle = COL.ink; fx.lineWidth = 1.5; fx.strokeRect(NP.x - NP.w / 2, NP.y - NP.h / 2, NP.w, NP.h);
     if (landed) { fx.fillStyle = COL.acc; for (const { s: sa } of CROSS[k]) fx.fillRect(NP.x - NP.w / 2 + sa * NP.w - 1.5, NP.y - NP.h / 2, 3, 8); }
     fx.globalAlpha = 1;
