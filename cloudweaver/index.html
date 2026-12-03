@@ -89,6 +89,11 @@ main section h2 { font-size: clamp(28px, 2.6vw, 40px); font-weight: 800; letter-
 .sticky { top: 92px; height: calc(100svh - 92px); padding-top: 12px; }
 .anim { width: min(100%, calc((100svh - 260px) * 16 / 9)) !important; }
 #anim { padding-top: 40px; }   /* Overview's title clear of the bar once it has docked */
+/* the same distance from every separator to its section's title */
+main > section { padding-top: 40px !important; }
+main > section.anim-sec, main > section.vid-sec { padding-top: 0 !important; }
+main > section .sticky { padding-top: 40px !important; }
+main > section#anim { padding-top: 28px !important; }   /* no separator above Overview: its title kept clear of the bar instead */
 #ack::before { display: none; }
 #ack, #bibtex { min-height: 0 !important; }
 main > section + section::before { content: ""; position: absolute; top: 0; left: 50%; width: min(100%, calc(var(--w) - 48px));   /* the text column's width, also over the full-bleed figures */
