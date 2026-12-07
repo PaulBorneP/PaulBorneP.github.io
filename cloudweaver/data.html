@@ -223,13 +223,15 @@ function frame(t) {
   camera.position.set(tg.x + r * Math.cos(el) * Math.cos(az), tg.y + r * Math.sin(el), tg.z + r * Math.cos(el) * Math.sin(az)); camera.lookAt(tg);
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
   if (msg) msg.children[0].rotation.x = t * 0.8;                 // spin-stabilised, as MSG is: about the drum's axis
-  // CloudSat flies along the track, again and again; its beam reads the curtain under it
-  // CloudSat flies along the track and back, again and again (a ping-pong over the track, a little past each end)
-  const ph = (t * 0.12) % 2, back = ph > 1, u = -0.1 + 1.2 * (back ? 2 - ph : ph), px = p0[0] + (p1[0] - p0[0]) * u, pz = p0[1] + (p1[1] - p0[1]) * u;
+  // CloudSat flies along the track always the same way, left to right on screen: it fades out past the right end and
+  // comes back in from the left (a pass, then the next one), its beam reading the curtain under it
+  const [a0, a1] = proj(G[1], p0[0], 0, p0[1])[0] < proj(G[1], p1[0], 0, p1[1])[0] ? [p0, p1] : [p1, p0];
+  const u = -0.25 + 1.5 * ((t * 0.096) % 1), px = a0[0] + (a1[0] - a0[0]) * u, pz = a0[1] + (a1[1] - a0[1]) * u;
+  const csO = Math.min(clamp((u + 0.25) / 0.15), clamp((1.25 - u) / 0.15));   // in from the left, out to the right
   if (cs) { cs.position.set(px, SAT_CS, pz);                     // x along the way it flies, wings across the track
-    const want = Math.atan2(-(p1[1] - p0[1]), p1[0] - p0[0]) + (back ? Math.PI : 0);
-    let dh = ((want - csHead + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-    csHead += dh * Math.min(1, dtF * 2.2); cs.rotation.y = csHead; }   // it turns round, visibly, at each end
+    cs.rotation.y = Math.atan2(-(a1[1] - a0[1]), a1[0] - a0[0]);
+    cs.traverse((o) => { if (o.material) { o.material.transparent = true; o.material.opacity = csO; } }); }
+  $("lCs").style.opacity = csO;
   const on = u >= 0 && u <= 1;
   beam.visible = cone.visible = on;
   if (on) { beam.geometry.attributes.position.setXYZ(0, px, SAT_CS - 0.04, pz); beam.geometry.attributes.position.setXYZ(1, px, 0.002, pz); beam.geometry.attributes.position.needsUpdate = true;
