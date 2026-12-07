@@ -25,7 +25,9 @@
 { const K = { I: "\\mathcal{I}", F: "\\mathcal{F}", M: "\\mathcal{M}", C: "\\mathcal{C}", C0: "\\mathcal{C}_0", Ct: "\\mathcal{C}_t", Cn: "\\mathcal{C}_n", N: "N",
     Rn: "\\mathcal{R}_n", TM: "\\mathcal{T}_{\\mathcal{M}}", pcond: "\\phi^{\\mathrm{cond}}", pflow: "\\phi^{\\mathrm{flow}}", pflowCt: "\\phi^{\\mathrm{flow}}(\\mathcal{C}_t)" };
   const run = (r) => { if (!window.katex || !r || !r.querySelectorAll) return;
-    for (const e of r.querySelectorAll(".m[data-k]:not([data-done])")) { e.dataset.done = "1"; katex.render(K[e.dataset.k] || e.dataset.k, e, { throwOnError: false }); } };
+    for (const e of r.querySelectorAll(".m[data-k]:not([data-done])")) { e.dataset.done = "1"; const tex = K[e.dataset.k] || e.dataset.k;
+      /* HTML only: KaTeX's default also writes a MathML copy, hidden only by its CSS, which shows doubled when that CSS is missing */
+      e.setAttribute("aria-label", e.textContent); e.setAttribute("role", "img"); katex.render(tex, e, { throwOnError: false, output: "html" }); } };
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) run(n.parentNode || n); }).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("DOMContentLoaded", () => run(document)); }
 </script>
