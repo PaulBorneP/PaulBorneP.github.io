@@ -161,14 +161,14 @@ S.seven = R(NS - 1) + 3.0; S.eight = S.seven + 6.5; S.end = S.eight + 0.6;
 const SCANS_B = [{ ab: [S.scanB[0], S.scanB[0] + 1.0], sat: false }, ...range(NS - 1).map((i) => ({ ab: [R(i + 1) + 1.2, R(i + 1) + 2.0], sat: false }))];
 
 const CAPS = [
-  [S.seven + 0.6, S.eight, `similar accuracy, <b>far lower KID</b> <span class="d">· 5–8× lower</span>`],
+  [S.seven + 0.6, S.eight, `same pointwise error as the baseline · <b>5–8× lower KID</b> <span class="d">(distance to real clouds)</span>`],
 ];
 const HEADS = [
-  [0.2, S.many, "Generating 3D clouds from a single image"],
-  [S.many, S.det, "An ill-posed problem: different 3D clouds can produce the same top view"],
-  [S.det, S.four, "Deterministic baselines predict a blurry posterior mean"],
-  [S.four, S.seven, "CloudWeaver samples the space of possible 3D clouds"],
-  [S.seven, S.end + 1, "Similar accuracy, much more realistic"],
+  [0.2, S.many, "Can we recover a cloud's 3D structure from a single satellite image?"],
+  [S.many, S.det, "Not uniquely: many different 3D clouds look the same from above"],
+  [S.det, S.four, "A deterministic model averages them into one blurry cloud"],
+  [S.four, S.seven, "CloudWeaver instead samples sharp, plausible 3D clouds"],
+  [S.seven, S.end + 1, "Just as accurate, far more realistic"],
 ];
 
 // keyframes: [time, {x, y, w, h, o}] in stage pixels (x, y: centre), eased between
@@ -181,7 +181,8 @@ function kf(list, t) {
   return list[list.length - 1][1];
 }
 const F = (o) => ({ x: 0, y: 0, w: 0, h: 0, o: 0, ...o });
-const GAP = 90, BOXL = 702;                                    // the gap between things; where the volume's left edge sits
+const GAP = 90, BOXL = 702, MIDY = 390;   // MIDY: the row the image, the model and the volume share
+                                   // the gap between things; where the volume's left edge sits
 const IMG = [[0, F({ x: 800, y: 390, w: 330, h: 330, o: 0 })], [0.8, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })],
   [S.two, F({ x: 800, y: 390, w: 330, h: 330, o: 1 })], [S.two + 0.9, F({ x: BOXL - GAP - 125, y: 390, w: 250, h: 250, o: 1 })],
   [S.det - 0.2, F({ x: BOXL - GAP - 125, y: 390, w: 250, h: 250, o: 1 })], [S.det + 0.5, F({ x: 185, y: 390, w: 250, h: 250, o: 1 })],
@@ -192,13 +193,13 @@ const CHIP = [[S.det - 0.1, F({ x: 506, y: 390, w: 212, h: 96, o: 0 })], [S.det 
   [S.seven, F({ x: 506, y: 390, w: 212, h: 96, o: 1 })], [S.seven + 0.6, F({ x: 506, y: 390, w: 212, h: 96, o: 0 })]];
 const VIEW = [[S.two + 1.0, F({ x: 905, y: 395, w: 600, h: 560, o: 0 })], [S.two + 1.8, F({ x: 905, y: 395, w: 600, h: 560, o: 1 })],
   [S.seven, F({ x: 905, y: 395, w: 600, h: 560, o: 1 })], [S.seven + 0.6, F({ x: 905, y: 395, w: 600, h: 560, o: 0 })]];
-const OBS = [[S.scanA[0], F({ x: 1390, y: 300, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })],
-  [S.seven, F({ x: 1390, y: 300, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })],
+const OBS = [[S.scanA[0], F({ x: 1390, y: 295, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 295, w: 400, h: 110, o: 1 })],
+  [S.seven, F({ x: 1390, y: 295, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })],
   [S.eight - 0.6, F({ x: 800, y: 250, w: 1000, h: 170, o: 1 })], [S.eight, F({ x: 800, y: 250, w: 1000, h: 170, o: 0 })]];
-const PRED = [[S.scanA[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],
-  [S.four, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.four + 0.5, F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })],
-  [S.scanB[0], F({ x: 1390, y: 490, w: 400, h: 110, o: 0 })], [S.scanB[0] + 0.2, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })],   // with its scan, not before
-  [S.seven, F({ x: 1390, y: 490, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })],
+const PRED = [[S.scanA[0], F({ x: 1390, y: 485, w: 400, h: 110, o: 0 })], [S.scanA[0] + 0.2, F({ x: 1390, y: 485, w: 400, h: 110, o: 1 })],
+  [S.four, F({ x: 1390, y: 485, w: 400, h: 110, o: 1 })], [S.four + 0.5, F({ x: 1390, y: 485, w: 400, h: 110, o: 0 })],
+  [S.scanB[0], F({ x: 1390, y: 485, w: 400, h: 110, o: 0 })], [S.scanB[0] + 0.2, F({ x: 1390, y: 485, w: 400, h: 110, o: 1 })],   // with its scan, not before
+  [S.seven, F({ x: 1390, y: 485, w: 400, h: 110, o: 1 })], [S.seven + 1.0, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })],
   [S.eight - 0.6, F({ x: 800, y: 530, w: 1000, h: 170, o: 1 })], [S.eight, F({ x: 800, y: 530, w: 1000, h: 170, o: 0 })]];
 
 // ---------------------------------------------------------------- data
@@ -384,11 +385,11 @@ function setWire(w, x1, y1, x2, y2, o, pulse) {
 
 // ---------------------------------------------------------------- one frame of the film at time t
 const place = (id, k) => { const e = $(id); e.style.transform = `translate(${k.x - k.w / 2}px, ${k.y - k.h / 2}px)`; e.style.width = `${k.w}px`; e.style.height = `${k.h}px`; e.style.opacity = k.o; return k; };
-let capKey = "", lastSeed = -1, boxOff = -210;
+let capKey = "", lastSeed = -1, boxOff = -210, boxOffY = 0;
 function frame(t) {
   const B = t >= S.four;
   const im = place("img", kf(IMG, t));
-  const nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", { ...kf(VIEW, t), x: BOXL - boxOff });
+  const nz = place("noise", kf(NOISE, t)), ch = place("chip", kf(CHIP, t)), vw = place("view", { ...kf(VIEW, t), x: BOXL - boxOff, y: MIDY - boxOffY });   // the box centred on the image -> model line
   place("curtObs", kf(OBS, t)); place("curtPred", kf(PRED, t));
   // the chip: FDL, then CloudWeaver
   const m = ease(ramp(t, S.four + 0.1, S.four + 0.9));
@@ -481,8 +482,10 @@ function frame(t) {
     } else { beam.visible = cone.visible = false; if (sat) sat.visible = false; }
     placeCamera(t); world.updateMatrixWorld(); camera.updateMatrixWorld();
     // where the box's left edge falls in the view (canvas px): the view is placed so that it sits one gap after the arrow
-    let mn = 1e9; for (const x of [0, 1]) for (const y of [0, BOX_H]) for (const z of [0, 1]) { const v = new THREE.Vector3(x, y, z).project(camera); mn = Math.min(mn, (v.x + 1) / 2 * 600); }
-    boxOff = mn - 300;
+    let mn = 1e9, y0 = 1e9, y1 = -1e9;
+    for (const x of [0, 1]) for (const y of [0, BOX_H]) for (const z of [0, 1]) { const v = new THREE.Vector3(x, y, z).project(camera);
+      mn = Math.min(mn, (v.x + 1) / 2 * 600); const py = (1 - v.y) / 2 * 560; y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    boxOff = mn - 300; boxOffY = (y0 + y1) / 2 - 280;   // and its vertical centre, for the same row as the image
     u.uCamLocal.value.copy(camera.position).applyMatrix4(box.matrixWorld.clone().invert());
     renderer.render(scene, camera);
   }
