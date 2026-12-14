@@ -112,13 +112,13 @@ addEventListener("DOMContentLoaded", () => {
   <div class="el sq" id="img"><img id="topImg" alt="Top-view satellite image"><div class="tag">top view <span class="m" data-k="I">ℐ</span> · MSG / SEVIRI</div></div>
   <div class="el sq" id="noise"><canvas id="noiseCv" width="120" height="36"></canvas><div class="tag" id="noiseTag">noise <span class="m" data-k="C0">𝒞<sub>0</sub></span></div></div>
   <div class="el chip" id="chip"><div class="bg" id="chipBg"></div>
-    <span class="f" id="chipF">FDL<small>deterministic</small></span>
+    <span class="f" id="chipF">Deterministic</span>
     <span class="c" id="chipC" style="opacity:0"><span aria-hidden="true">🧵</span> CloudWeaver<small>generative</small></span></div>
   <div class="el" id="view"><canvas id="gl"></canvas></div>
   <div class="el curt" id="curtObs"><canvas></canvas><div class="tag up obs">observed curtain <span class="m" data-k="C">𝒞</span></div></div>
-  <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">FDL</div>
+  <div class="el curt" id="curtPred"><canvas></canvas><div class="tag up fdl" id="predTag">Deterministic</div>
     <div id="divider" style="display:none"></div>
-    <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">FDL</div>
+    <div class="corner" id="cornerL" style="left:8px;background:var(--fdl);display:none">Deterministic</div>
     <div class="corner" id="cornerR" style="right:8px;background:var(--cw);display:none">CloudWeaver</div></div>
   <div id="head"></div>
   <div id="cap"></div>
@@ -456,7 +456,7 @@ function frame(t) {
     const sn = Math.max(1, si + 1);
     const cwTag = t >= S.four + 0.6;                      // FDL's curtain fades out over S.four .. + 0.5 first
     $("predTag").className = `tag up ${cwTag ? "cw" : "fdl"}`;
-    $("predTag").textContent = cwTag ? `CloudWeaver · sample ${sn}` : "FDL";
+    $("predTag").textContent = cwTag ? `CloudWeaver · sample ${sn}` : "Deterministic";
     $("predTag").style.display = ""; $("divider").style.display = $("cornerL").style.display = $("cornerR").style.display = "none";
   } else {                                                    // the comparison: FDL | CloudWeaver, wiped
     const w = t < S.seven + 1.2 ? 0 : 0.5 - 0.5 * Math.cos((t - S.seven - 1.2) * 1.0);   // from the left border: all CloudWeaver, as just before; FDL swept in
