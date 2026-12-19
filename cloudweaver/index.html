@@ -416,6 +416,30 @@ pre.bib { border: 1px solid var(--line) !important; }
   .scap { font-size: 15px; }
   #abstract p, main section .kick { text-align: left; }
 }
+
+/* ===== phones in landscape (a short, wide screen): the wide layout, sized to the screen's height rather than to what
+   is left of it under each section's text; the bar on one row */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero { height: auto; min-height: 0; padding-top: 12px; }
+  .hero .media { flex: none; height: calc(100svh - 24px); }
+  .title h1 { font-size: clamp(40px, 6.5vw, 64px); }
+  .navhint { display: none; }
+  #bar.on .bsec { display: none; }
+  #bar { min-height: 50px; padding-top: 6px; }
+  main > section { min-height: 0 !important; padding-top: 40px !important; padding-bottom: 36px; }
+  main > section.anim-sec, main > section.vid-sec { padding-top: 40px !important; }
+  main > section .sticky { padding-top: 0 !important; padding-bottom: 0; }
+  :root[data-anim=video] main > section .sticky { height: auto !important; }
+  main > section.scrolly { padding-bottom: 36px; }
+  main section h2 { margin-bottom: 8px; }
+  #time .tview { width: 100% !important; aspect-ratio: auto; height: calc(100svh - var(--barh, 50px) - 24px); }
+  .mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #seeds .sticky { height: auto !important; }
+  .sframe { overflow: visible; }
+  .sgrid { --sq: 170px; }
+  .cap { flex: none; }
+  .cv { flex: none; height: 76px; }
+}
 </style>
 <script>{ const s = new URLSearchParams(location.search).get("sep"); if (s) document.documentElement.dataset.sep = s; }</script>
 </head>
@@ -960,7 +984,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const box = document.querySelector("#results .pbox"), sec = document.getElementById("results");
   const above = host.getBoundingClientRect().top - sec.getBoundingClientRect().top + 92 + 14;   // the section's top, under the page bar, to the charts
   const colW = (host.clientWidth - 2 * 34) / 3, rowH = Math.max(110, (innerHeight - above - 18 - 2 * 24 - 12) / 2);
-  const H = NAR ? Math.round(W * 0.8) : Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));   /* phones: one chart a row */
+  const H = NAR ? Math.round(W * 0.8) : innerHeight < 500 && innerWidth > innerHeight ? Math.round(W * 0.55) : Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));   /* phones: one chart a row */
   const fmt = (v) => v === null ? "–" : Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.01 ? String(+v.toPrecision(2)) : v.toExponential(0);
   const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
   const ticks = (a, b, log) => {
@@ -1027,12 +1051,13 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const fit = () => {
     const was = bar.classList.contains("on"); bar.classList.add("on"); const bh = bar.offsetHeight; if (!was) bar.classList.remove("on");
     document.documentElement.style.setProperty("--barh", bh + "px");
+    const short = innerHeight < 500 && innerWidth > innerHeight;   // a phone in landscape
     for (const f of document.querySelectorAll("main section .anim, #time .tview")) {
-      if (innerWidth <= 700) { f.style.removeProperty("width"); continue; }   /* phones: sized by the stylesheet */
+      if (innerWidth <= 700 || (short && f.classList.contains("tview"))) { f.style.removeProperty("width"); continue; }   /* phones: sized by the stylesheet */
       const s = f.closest("section"), pcs = getComputedStyle(f.parentElement), col = f.parentElement.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
-      f.style.width = "100%"; const off = f.getBoundingClientRect().top - (f.closest(".sticky") || s).getBoundingClientRect().top;   // from where the section lands (the sticky part may be stuck lower)
+      f.style.width = "100%"; const off = short ? 0 : f.getBoundingClientRect().top - (f.closest(".sticky") || s).getBoundingClientRect().top;   /* landscape phones: the frame alone fits the screen */   // from where the section lands (the sticky part may be stuck lower)
       const under = (s.querySelector(".scrub") ? 34 : 0) + 28;
-      const h = innerHeight - bh - off - under;
+      const h = innerHeight - bh - off - under - (short ? 8 : 0);
       f.style.setProperty("width", `${Math.max(320, Math.min(col, h * 16 / 9))}px`, "important"); }
   };
   addEventListener("load", fit); addEventListener("resize", fit); setTimeout(fit, 1200);
