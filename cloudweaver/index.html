@@ -37,6 +37,7 @@
 }
 @font-face { font-family: "CloudweaverSoft"; src: url("fonts/CloudweaverSoft.otf") format("opentype"); font-display: block; }
 * { box-sizing: border-box; border-radius: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html { background: var(--bg); }
 body { margin: 0; overflow-x: clip; color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-decoration: none; }
@@ -140,7 +141,8 @@ section.pin > .pinw { top: calc(var(--barh, 92px) + 8px) !important; }
 .navhint svg { width: 16px; height: 16px; animation: hintBob 1.6s ease-in-out infinite; }
 @keyframes hintBob { 50% { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .navhint svg { animation: none; } }
-@media (pointer: coarse) { .navhint .kb { display: none; } }
+@media (pointer: coarse) { .navhint .keys { display: none; } }
+.navhint .keys { display: inline-flex; align-items: center; gap: 4px; }
 .navhint.gone { opacity: 0; }
 /* the diversity figure: its message under it, as the animations' captions; the top views outlined */
 .scap { margin-top: 14px; text-align: center; font-size: clamp(16px, 1.35vw, 21px); font-weight: 700; color: var(--ink); }
@@ -345,6 +347,53 @@ main section .kick b, #results > .pinw > p:first-of-type b { font-weight: 650; c
 .stat .k { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; color: var(--text); }   /* readable: RMSE, CRPS, KID */
 pre.bib { border: 1px solid var(--line) !important; }
 #copy { border-color: var(--soft) !important; background: transparent !important; }
+
+/* ===== phones (portrait): the animations edge to edge, their titles and captions under the picture (the animation
+   pages lay themselves out so below 700 px); the 3D viewer tall enough for its controls; the bar shows only the name */
+@media (max-width: 700px) {
+  :root { --w: 100%; }
+  main.wrap { padding: 0 18px; }
+  .wide { padding: 0 18px; }
+  main section .anim { width: 100vw !important; max-width: none; margin: 0 0 0 calc(50% - 50vw) !important; aspect-ratio: auto; height: calc(100vw * 9 / 16 + 96px); }
+  #anim .anim { height: calc(100vw * 9 / 16 + 150px); }   /* the overview: a title and a caption under its picture */
+  #time .tview { width: 100% !important; aspect-ratio: auto; height: max(380px, min(125vw, 100svh - 330px)); }
+  main section h2 { font-size: 28px; padding-left: 12px; border-left-width: 4px; }
+  main > section { padding-top: 32px !important; }
+  main > section#anim { padding-top: 20px !important; }
+  main > section + section::before { width: calc(100vw - 36px); }
+  .navhint { display: none; }
+  .title { max-width: 100%; padding: 14px; }
+  .title .sub { font-size: 14.5px; padding: 3px 8px; }
+  .authors { font-size: 16.5px; }
+  .authors .names { gap: 0 16px; }
+  .authors .aff { font-size: 13px; gap: 0 12px; }
+  .bottom { gap: 12px; padding: 14px 0 18px; }
+  .links a { padding: 6px 11px; font-size: 14px; gap: 6px; }
+  #bar { padding: 8px 14px 0 !important; min-height: 50px; gap: 0 10px; }
+  #bar .bsub { display: none; }
+  #bar .bn, #bar.named .bn { max-width: none; margin: 0; padding: 0; border: 0; }
+  #bar .bs { font-size: 15px !important; max-width: none; padding: 3px 10px; }
+  #bar .bl a { padding: 5px 11px; }
+  /* Diversity: the curtains tall enough to read, captions allowed to wrap */
+  .sgrid { --sq: calc((100vw - 36px - 10px) / 2); }
+  .cv { min-height: 78px; grid-template-columns: 26px minmax(0, 1fr); }
+  .cap { white-space: normal; font-size: 12.5px; line-height: 1.3; flex: none; }
+  .tops { align-items: flex-end; }                               /* the two top views level, however their captions wrap */
+  #seeds .sticky { height: auto !important; }                    /* the whole figure, taller than the screen if it must */
+  .sframe { overflow: visible; }
+  .curts { gap: 12px; }
+  .cv { flex: none; height: 84px; }
+  /* Results: one chart per row, so their axes can be read */
+  .phys, #results .phys { grid-template-columns: 1fr; gap: 18px; }
+  .mbox { padding: 12px 14px 10px; }
+  /* BibTeX: the Copy button above the text, not over it */
+  pre.bib { font-size: 11.5px; padding: 42px 14px 14px; }
+  .readout { min-width: 0; font-size: 13.5px; }
+  .sfoot { padding-left: 6px; }
+  .picker button { width: 34px; height: 34px; }
+  .scap { font-size: 15px; }
+  #abstract p, main section .kick { text-align: left; }
+}
 </style>
 <script>{ const s = new URLSearchParams(location.search).get("sep"); if (s) document.documentElement.dataset.sep = s; }</script>
 </head>
@@ -353,7 +402,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 <header class="hero">
   <div class="media">
     <!-- TODO 3D cloud animation; for now the 3D viewer -->
-    <div class="navhint" id="navhint"><span class="kb">←</span><span class="kb">→</span> or scroll to explore the page<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+    <div class="navhint" id="navhint"><span class="keys"><span class="kb">←</span> <span class="kb">→</span> or </span>scroll to explore the page<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
     <iframe class="heroview" src="viewer.html?embed=hero" title="CloudWeaver 3D viewer" allow="fullscreen"></iframe>
     <div class="title">
       <h1><span class="emo" aria-hidden="true">🧵</span> CloudWeaver</h1>
@@ -385,7 +434,7 @@ pre.bib { border: 1px solid var(--line) !important; }
     </nav>
   </div>
 </header>
-<div id="bar" aria-hidden="true"><a class="bt" href="#"><span class="bs"><span class="bn"><span class="emo">🧵</span> CloudWeaver</span>Generative 3D Cloud Reconstruction from a Single Satellite Image</span></a><nav class="bl links">
+<div id="bar" aria-hidden="true"><a class="bt" href="#"><span class="bs"><span class="bn"><span class="emo">🧵</span> CloudWeaver</span><span class="bsub">Generative 3D Cloud Reconstruction from a Single Satellite Image</span></span></a><nav class="bl links">
       <a class="paper" href="https://arxiv.org/abs/2612.29328"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>Paper</a>
       <a href="https://github.com/PaulBorneP/CloudWeaver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>Code</a>
       <a href="https://source.coop/taco/3dclouds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Data</a>
@@ -885,7 +934,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const box = document.querySelector("#results .pbox"), sec = document.getElementById("results");
   const above = host.getBoundingClientRect().top - sec.getBoundingClientRect().top + 92 + 14;   // the section's top, under the page bar, to the charts
   const colW = (host.clientWidth - 2 * 34) / 3, rowH = Math.max(110, (innerHeight - above - 18 - 2 * 24 - 12) / 2);
-  const H = Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));
+  const H = innerWidth <= 700 ? Math.round(W * 0.6) : Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));   /* phones: one chart a row */
   const fmt = (v) => v === null ? "–" : Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.01 ? String(+v.toPrecision(2)) : v.toExponential(0);
   const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
   const ticks = (a, b, log) => {
@@ -952,7 +1001,8 @@ document.getElementById("copy").addEventListener("click", async (e) => {
     const was = bar.classList.contains("on"); bar.classList.add("on"); const bh = bar.offsetHeight; if (!was) bar.classList.remove("on");
     document.documentElement.style.setProperty("--barh", bh + "px");
     for (const f of document.querySelectorAll("main section .anim, #time .tview")) {
-      const s = f.closest("section"), col = f.parentElement.clientWidth;
+      if (innerWidth <= 700) { f.style.removeProperty("width"); continue; }   /* phones: sized by the stylesheet */
+      const s = f.closest("section"), pcs = getComputedStyle(f.parentElement), col = f.parentElement.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
       f.style.width = "100%"; const off = f.getBoundingClientRect().top - (f.closest(".sticky") || s).getBoundingClientRect().top;   // from where the section lands (the sticky part may be stuck lower)
       const under = (s.querySelector(".scrub") ? 34 : 0) + 28;
       const h = innerHeight - bh - off - under;

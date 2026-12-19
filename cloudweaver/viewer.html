@@ -33,6 +33,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; }
 body { color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; }
@@ -125,6 +126,21 @@ body.scroll #stage { touch-action: pan-y; }
   .seg button { padding: 5px 8px; font-size: 12.5px; }
   #panel { left: 14px; width: auto; }
   body.hero #v3dInfo { top: 14px; bottom: auto; max-width: calc(100% - 80px); }   /* the page's title sits bottom-left */
+  /* the hero on a phone: the date left of the three buttons, the scene strip under them (the title fills the bottom) */
+  body.hero #v3dInfo { top: 10px; left: 10px; max-width: calc(100% - 158px); padding: 5px 9px; }
+  body.hero #date { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.hero #tools { top: 10px; right: 10px; gap: 6px; }
+  body.hero .icon { width: 34px; height: 34px; }
+  body.hero #bottom { top: 54px; bottom: auto; right: 10px; max-width: calc(100% - 20px); }
+  body.hero .thumb { width: 36px; height: 36px; }
+  body.hero #dock { padding: 3px; gap: 4px; }
+  #tools { gap: 6px; }
+  body.embed #modes { right: 58px; }
+  /* the series picker on a phone: across the top, each name wrapping if it must */
+  body.embed:not(.hero) #modes { left: 10px; right: 58px; top: 10px; align-items: stretch; }
+  body.embed:not(.hero) #tools { top: 10px; right: 10px; }
+  .seg.small { width: 100%; }
+  .seg.small button { flex: 1 1 0; white-space: normal; line-height: 1.2; padding: 5px 6px; font-size: 12px; }
 }
 </style>
 </head>
