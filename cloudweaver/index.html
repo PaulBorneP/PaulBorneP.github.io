@@ -363,6 +363,7 @@ pre.bib { border: 1px solid var(--line) !important; }
   main section h2 { font-size: 28px; padding-left: 12px; border-left-width: 4px; }
   /* no screen-tall sections on phones: each section as tall as its content, the gaps tightened */
   main > section { min-height: 0 !important; padding-top: 44px !important; padding-bottom: 40px; }
+  main > section.anim-sec, main > section.vid-sec { padding-top: 44px !important; }   /* the animated sections too (their space came from the sticky part's padding) */
   main > section#anim { padding-top: 4px !important; }
   main > section .sticky { padding-top: 0 !important; padding-bottom: 0; }
   :root[data-anim=video] main > section .sticky { height: auto !important; }
