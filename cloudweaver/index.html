@@ -190,6 +190,7 @@ tr.ours td { font-weight: 700; color: var(--ink); background: var(--accent-soft)
 .bp h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); } .bp h3 span { color: var(--dim); font-weight: 500; }
 .bp .row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; height: 22px; font-size: 13px; color: var(--text); }
 .bp .row + .row { margin-top: 2px; }
+.swipe { display: none; }   /* phones only */
 .bp .track { position: relative; height: 14px; }
 .bp .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
 .bp .val { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 6px; font-size: 12.5px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -383,9 +384,17 @@ pre.bib { border: 1px solid var(--line) !important; }
   .sframe { overflow: visible; }
   .curts { gap: 12px; }
   .cv { flex: none; height: 84px; }
-  /* Results: one chart per row, so their axes can be read */
-  .phys, #results .phys { grid-template-columns: 1fr; gap: 18px; }
+  /* Results: the metrics and the charts in rows that swipe sideways, the next card peeking in at the right */
+  .mgrid, .phys, #results .phys { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-left: -18px; margin-right: -18px; padding: 0 18px 4px; scroll-padding: 0 18px; }
+  .mgrid::-webkit-scrollbar, .phys::-webkit-scrollbar { display: none; }
+  .mgrid > .mbox { flex: 0 0 78%; scroll-snap-align: start; }
+  #results .pbox { border: 0; padding: 0; }
+  .phys > .pp { flex: 0 0 82%; scroll-snap-align: start; }
+  .pp .tick { font-size: 14px; } .pp .axl { font-size: 14px; }
   .mbox { padding: 12px 14px 10px; }
+  .stat .v { font-size: 26px; }
+  .swipe { display: block; margin: 2px 0 0; font-size: 12.5px; color: var(--dim); }
   /* BibTeX: the Copy button above the text, not over it */
   pre.bib { font-size: 11.5px; padding: 42px 14px 14px; }
   .readout { min-width: 0; font-size: 13.5px; }
@@ -517,7 +526,7 @@ pre.bib { border: 1px solid var(--line) !important; }
 
 <section id="results" class="pin"><div class="pinw">
   <h2>Results</h2>
-  <p>Against deterministic baselines, CloudWeaver keeps the same pointwise accuracy while its clouds are far more realistic.</p>
+  <p>Against deterministic baselines, CloudWeaver keeps the same pointwise accuracy while its clouds are far more realistic.<span class="swipe">Swipe the rows sideways for more →</span></p>
   <div class="mgrid">
     <div class="mbox"><div class="stat"><div class="k">Accuracy <span class="km">· RMSE</span></div><div class="v">on par</div></div><div class="mbars" id="bars0"></div></div>
     <div class="mbox"><div class="stat"><div class="k">Calibration <span class="km">· CRPS</span></div><div class="v">on par</div></div><div class="mbars" id="bars1"></div></div>
@@ -934,7 +943,7 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   const box = document.querySelector("#results .pbox"), sec = document.getElementById("results");
   const above = host.getBoundingClientRect().top - sec.getBoundingClientRect().top + 92 + 14;   // the section's top, under the page bar, to the charts
   const colW = (host.clientWidth - 2 * 34) / 3, rowH = Math.max(110, (innerHeight - above - 18 - 2 * 24 - 12) / 2);
-  const H = innerWidth <= 700 ? Math.round(W * 0.6) : Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));   /* phones: one chart a row */
+  const H = innerWidth <= 700 ? Math.round(W * 0.66) : Math.round(Math.min(W * 0.62, Math.max(W * 0.3, W * rowH / colW)));   /* phones: one chart a row */
   const fmt = (v) => v === null ? "–" : Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.01 ? String(+v.toPrecision(2)) : v.toExponential(0);
   const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
   const ticks = (a, b, log) => {

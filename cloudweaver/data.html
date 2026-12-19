@@ -193,7 +193,7 @@ const volBox = new THREE.Mesh(boxGeo, volMat); volBox.renderOrder = 2; G[2].add(
 
 // ---------------------------------------------------------------- the satellites
 const SAT_MSG = 1.05, SAT_CS = 0.72;
-let msg = null, cs = null, csHead = Math.atan2(-1, 0), lastF = 0, dtF = 0;
+let msg = null, cs = null, csHead = Math.atan2(-1, 0), lastF = 0, dtF = 0, shiftX = 0;   // shiftX: the three panels centred in the frame
 const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xf0453a }));
 G[1].add(beam);
 const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.03, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xf0453a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
@@ -249,6 +249,10 @@ function frame(t) {
   label("lMsg", proj(G[0], 0.5, SAT_MSG, 0.5), -100); label("lCs", proj(G[1], px, SAT_CS, pz), -62); /* above each satellite, CloudSat's following it */
   const hx = (g) => proj(g, 0.5, 0, 0.5)[0];
   G.forEach((g, k) => { const e = $("h" + k); e.style.left = `${hx(g) - e.offsetWidth / 2}px`; });   // input, supervision, output: one heading over each panel
+  // the three boxes, first to last, centred across the frame
+  const xs = [G[0], G[2]].flatMap((g) => [[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([x, z]) => [proj(g, x, 0, z)[0], proj(g, x, BOX_H, z)[0]]));
+  const sx = Math.round(VW / 2 - (Math.min(...xs) + Math.max(...xs)) / 2);
+  if (sx !== shiftX) { shiftX = sx; fitStage(); }
 }
 
 // ---------------------------------------------------------------- fit and play
@@ -256,7 +260,7 @@ function fitStage() {
   const portrait = innerWidth < 700 && innerHeight > innerWidth * 0.75; document.body.classList.toggle("portrait", portrait);
   (portrait ? document.body : $("stage")).appendChild($("cap"));
   const scale = Math.min(innerWidth / 1600, innerHeight / 900);
-  $("stage").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  $("stage").style.transform = `translate(-50%, -50%) scale(${scale}) translateX(${shiftX}px)`;
   renderer.setPixelRatio(Math.min(1.5, scale * devicePixelRatio)); renderer.setSize(VW, VH, false);
 }
 addEventListener("resize", fitStage); fitStage();
